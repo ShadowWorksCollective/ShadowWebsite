@@ -43,7 +43,7 @@ const link = (c?: typeof commission) =>
   <DetailLayout
     title={data.title}
     meta={meta}
-    media={entryMedia(commission, { src: data.cover, alt: data.coverAlt }, data.gallery)}
+    media={entryMedia(commission, { src: data.cover, alt: data.coverAlt, caption: data.coverCaption }, data.gallery)}
     related={related}
     prev={link(prev)}
     next={link(next)}

@@ -174,14 +174,17 @@ h1, h2, h3, p, dl, dd, figure, ul, ol { margin: 0; }
   font-size: 15px;
   line-height: 1.7;
 }
-.prose > * + * { margin-top: 1em; }
+/* Markdoc wraps rendered bodies in an <article>. */
+.prose > * + *,
+.prose > article > * + * { margin-top: 1em; }
 .prose h2,
 .prose h3 {
   font-size: 1em;
   font-weight: 500;
   margin-top: 2em;
 }
-.prose > :first-child { margin-top: 0; }
+.prose > :first-child,
+.prose > article > :first-child { margin-top: 0; }
 .prose a {
   text-decoration: underline;
   text-underline-offset: 3px;

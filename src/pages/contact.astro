@@ -3,71 +3,282 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import { getSettings } from '../lib/queries';
 
 const s = (await getSettings()).data;
+const mailto = (subject?: string, body?: string) => {
+  if (!s.contactEmail) return undefined;
+  const q = new URLSearchParams();
+  if (subject) q.set('subject', subject);
+  if (body) q.set('body', `Hi ShadowWorks,\n\n${body}\n\n`);
+  const qs = q.toString().replace(/\+/g, '%20');
+  return `mailto:${s.contactEmail}${qs ? `?${qs}` : ''}`;
+};
+const num = (i: number) => String(i + 1).padStart(2, '0');
 ---
 
 <BaseLayout title="Contact" description="Get in touch with ShadowWorks about events, installations and commissions.">
   <h1 class="visually-hidden">Contact</h1>
-  {s.contactText && <p class="intro">{s.contactText}</p>}
 
-  <section class="split">
-    <h2 class="label">Contact</h2>
-    <div class="links">
-      {s.contactEmail && <a href={`mailto:${s.contactEmail}`} class="hl big">{s.contactEmail}</a>}
+  <section class="hero">
+    {s.contactText && <p class="lede">{s.contactText}</p>}
+    {
+      s.contactEmail && (
+        <div class="mail">
+          <a href={mailto()} class="mail-link">{s.contactEmail}</a>
+          <button type="button" class="hl mu copy" data-copy={s.contactEmail}>Copy address</button>
+        </div>
+      )
+    }
+  </section>
+
+  {
+    s.enquiries.length > 0 && (
+      <section class="block">
+        <h2 class="label">Start an enquiry</h2>
+        <div class="enquiries">
+          {s.enquiries.map((e, i) => (
+            <a href={mailto(e.subject, e.prompt)} class="enq">
+              <span class="pn">{num(i)}</span>
+              <h3>{e.title}</h3>
+              <p>{e.text}</p>
+              <span class="go">Write to us →</span>
+            </a>
+          ))}
+        </div>
+        <p class="mu small">Each opens an email with a few questions filled in, so we can quote you faster.</p>
+      </section>
+    )
+  }
+
+  <section class="block details">
+    <h2 class="label">Elsewhere</h2>
+    <dl class="facts">
       {
         s.socials.map((x) => (
-          <a href={x.url} class="hl big" target="_blank" rel="noopener">
-            {x.label} ↗
-          </a>
+          <div>
+            <dt class="mu">{x.label}</dt>
+            <dd>
+              <a href={x.url} class="hl" target="_blank" rel="noopener">
+                {x.url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')} ↗
+              </a>
+            </dd>
+          </div>
         ))
       }
-      {s.location && <p class="mu">{s.location}</p>}
-    </div>
+      {
+        s.location && (
+          <div>
+            <dt class="mu">Based</dt>
+            <dd>{s.location.replace(/^We are based /i, '').replace(/^between /i, 'Between ')}</dd>
+          </div>
+        )
+      }
+    </dl>
   </section>
 
   {
     s.faq.length > 0 && (
-      <section class="split">
-        <h2 class="label">FAQ</h2>
-        <dl class="faq">
-          {s.faq.map((item) => (
-            <div class="qa">
-              <dt>{item.question}</dt>
-              <dd class="prose mu">{item.answer}</dd>
-            </div>
+      <section class="block">
+        <h2 class="label">Questions</h2>
+        <div class="faq">
+          {s.faq.map((item, i) => (
+            <details class="qa" open={i === 0}>
+              <summary>
+                <span class="pn">{num(i)}</span>
+                <span class="q">{item.question}</span>
+                <span class="plus" aria-hidden="true">+</span>
+              </summary>
+              <p class="a">{item.answer}</p>
+            </details>
           ))}
-        </dl>
+        </div>
       </section>
     )
   }
 </BaseLayout>
 
+<script>
+  document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((b) => {
+    const label = b.textContent;
+    b.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(b.dataset.copy!);
+        b.textContent = 'Copied';
+      } catch {
+        b.textContent = 'Press ⌘C / Ctrl+C';
+        getSelection()?.selectAllChildren(b.previousElementSibling!);
+      }
+      setTimeout(() => (b.textContent = label), 1800);
+    });
+  });
+</script>
+
 <style>
-  .links {
+  .hero {
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
-    gap: 10px;
+    gap: 28px;
   }
-  .big {
-    font-size: min(var(--intro), 26px);
+  .lede {
+    font-size: var(--intro);
+    font-weight: var(--intro-w);
+    line-height: 1.3;
+    letter-spacing: -0.01em;
+    max-width: 30ch;
+    text-wrap: balance;
+  }
+  .mail {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 12px 24px;
+  }
+  .mail-link {
+    font-size: clamp(26px, 5.6vw, 92px);
+    font-weight: var(--intro-w);
+    line-height: 1.05;
+    letter-spacing: -0.03em;
+    text-transform: none;
+    overflow-wrap: anywhere;
+    padding: 0 6px;
+    margin: 0 -6px;
+  }
+  .mail-link:hover,
+  .mail-link:focus-visible {
+    background: var(--fg);
+    color: var(--bg);
+    outline: none;
+  }
+
+  .block {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    border-top: 1px solid var(--fg);
+    padding-top: 14px;
+  }
+  .pn {
+    font-size: 11px;
+    color: var(--mu);
+  }
+  .small {
+    font-size: 11px;
+  }
+
+  .enquiries {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 12px;
+  }
+  .enq {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px;
+    border: 1px solid var(--ln);
+    min-height: 220px;
+    transition: background-color 0.2s, color 0.2s, border-color 0.2s;
+  }
+  .enq h3 {
+    font-size: max(18px, calc(var(--intro) * 0.6));
+    font-weight: var(--intro-w);
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+  }
+  .enq p {
+    text-transform: none;
+    letter-spacing: 0;
+    font-size: 14px;
+    line-height: 1.55;
+    color: var(--mu);
+  }
+  .go {
+    margin-top: auto;
+  }
+  .enq:hover,
+  .enq:focus-visible {
+    background: var(--fg);
+    color: var(--bg);
+    border-color: var(--fg);
+    outline: none;
+  }
+  .enq:hover p,
+  .enq:hover .pn,
+  .enq:focus-visible p,
+  .enq:focus-visible .pn {
+    color: var(--bg);
+  }
+
+  .facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 16px 40px;
+  }
+  .facts div {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .facts dd {
+    font-size: max(16px, calc(var(--intro) * 0.5));
     font-weight: var(--intro-w);
   }
+
   .faq {
     display: flex;
     flex-direction: column;
+    max-width: 960px;
   }
   .qa {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    padding: 14px 0;
     border-top: 1px solid var(--ln);
   }
   .qa:first-child {
     border-top: 0;
-    padding-top: 0;
   }
-  dt {
-    font-weight: 500;
+  summary {
+    display: grid;
+    grid-template-columns: 40px 1fr auto;
+    gap: 12px;
+    align-items: baseline;
+    padding: 14px 0;
+    cursor: pointer;
+    list-style: none;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  .q {
+    font-size: max(16px, calc(var(--intro) * 0.5));
+    font-weight: var(--intro-w);
+  }
+  summary:hover .q {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    text-decoration-thickness: 1px;
+  }
+  .plus {
+    transition: transform 0.2s;
+  }
+  .qa[open] .plus {
+    transform: rotate(45deg);
+  }
+  .a {
+    padding: 0 0 20px 52px;
+    max-width: calc(68ch + 52px);
+    text-transform: none;
+    letter-spacing: 0;
+    font-size: 15px;
+    line-height: 1.65;
+    color: var(--mu);
+  }
+
+  @media (max-width: 860px) {
+    .lede {
+      font-size: min(var(--intro), 22px);
+    }
+    summary {
+      grid-template-columns: 28px 1fr auto;
+    }
+    .a {
+      padding-left: 40px;
+    }
   }
 </style>

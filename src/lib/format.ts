@@ -64,3 +64,15 @@ const KIND_LABELS = {
 export function kindLabel(kind: 'music' | 'exhibition' | 'both'): string {
   return KIND_LABELS[kind];
 }
+
+/** Anchor id for a chapter heading; body and gallery headings with the same words match. */
+export function chapterId(heading: string): string {
+  return (
+    'ch-' +
+    heading
+      .toLowerCase()
+      .normalize('NFKD')
+      .replace(/[^\p{L}\p{N}]+/gu, '-')
+      .replace(/^-|-$/g, '')
+  );
+}

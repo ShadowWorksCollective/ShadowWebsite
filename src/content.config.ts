@@ -19,14 +19,20 @@ import { z } from 'astro/zod';
 const opt = <T extends z.ZodTypeAny>(schema: T) =>
   z.preprocess((v) => (v === null || v === '' ? undefined : v), schema.optional());
 
-// A gallery item is either a co-located image or an embedded provider video.
+// A gallery item is a co-located image, an embedded provider video, or a block
+// of text (optionally a chapter heading) shown between them.
 const galleryItem = z.object({
-  type: z.enum(['image', 'video']),
+  type: z.enum(['image', 'video', 'text']),
+  // How an image/video sits in the media column; consecutive "carousel" items
+  // share one swipeable strip.
+  layout: z.enum(['auto', 'large', 'half', 'carousel']).default('auto'),
   src: opt(z.string()), // co-located filename, e.g. "gallery-1.jpg"
   alt: opt(z.string()),
   provider: opt(z.enum(['youtube', 'vimeo'])),
   videoId: opt(z.string()),
   caption: opt(z.string()),
+  heading: opt(z.string()),
+  text: opt(z.string()),
 });
 
 const works = defineCollection({
@@ -37,6 +43,7 @@ const works = defineCollection({
     shortDescription: z.string(), // explicit field — NOT parsed from a heading
     cover: z.string(), // co-located filename, resolved via lib/images.ts
     coverAlt: z.string().min(1, { error: 'Cover alt text is required.' }),
+    coverCaption: opt(z.string()),
     gallery: z.array(galleryItem).default([]),
     artists: z.array(z.string()).default([]),
     medium: z.array(z.string()).default([]),
@@ -63,6 +70,8 @@ const events = defineCollection({
     relevantWorks: z.array(reference('works')).default([]),
     poster: opt(z.string()),
     posterAlt: opt(z.string()),
+    posterCaption: opt(z.string()),
+    gallery: z.array(galleryItem).default([]),
     artists: z.array(z.string()).default([]),
     ticketUrl: opt(z.url()),
     featured: z.boolean().default(false), // homepage carousel
@@ -80,6 +89,7 @@ const commissions = defineCollection({
     shortDescription: z.string(),
     cover: z.string(),
     coverAlt: z.string().min(1, { error: 'Cover alt text is required.' }),
+    coverCaption: opt(z.string()),
     gallery: z.array(galleryItem).default([]),
     relevantWorks: z.array(reference('works')).default([]), // optional cross-link
     featured: z.boolean().default(false),
@@ -101,6 +111,9 @@ const settings = defineCollection({
     contactEmail: opt(z.email()),
     contactText: opt(z.string()),
     location: opt(z.string()),
+    enquiries: z
+      .array(z.object({ title: z.string(), text: z.string(), subject: z.string(), prompt: z.string() }))
+      .default([]),
     faq: z
       .array(z.object({ question: z.string(), answer: z.string() }))
       .default([]),
@@ -116,6 +129,21 @@ const about = defineCollection({
   schema: z.object({
     title: z.string().default('About'),
     intro: opt(z.string()),
+    image: opt(z.string()), // co-located filename in src/content/about/
+    imageAlt: opt(z.string()),
+    imageCaption: opt(z.string()),
+    pillars: z.array(z.object({ title: z.string(), text: z.string() })).default([]),
+    quoteTitle: opt(z.string()),
+    quote: opt(z.string()),
+    practices: z
+      .array(
+        z.object({
+          kind: z.enum(['event', 'work', 'commission']),
+          title: z.string(),
+          text: z.string(),
+        }),
+      )
+      .default([]),
   }),
 });
 

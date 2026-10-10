@@ -48,7 +48,7 @@ const link = (e?: typeof event) => (e ? { href: `/events/${e.id}`, title: e.data
   <DetailLayout
     title={data.title}
     meta={meta}
-    media={entryMedia(event, { src: data.poster, alt: data.posterAlt })}
+    media={entryMedia(event, { src: data.poster, alt: data.posterAlt, caption: data.posterCaption }, data.gallery)}
     related={related}
     prev={link(newer)}
     next={link(older)}

@@ -14,9 +14,10 @@ import { config, collection, singleton, fields } from '@keystatic/core';
  * (below) and standard [label](/works/slug) Markdown links, not [[wikilinks]].
  */
 
-// Reusable gallery field: a flat array where each item is an image OR a video
-// embed. Kept flat (not fields.conditional) so it serializes to the simple shape
-// the Astro galleryItem schema expects.
+// Reusable gallery field: a flat array where each item is an image, a video
+// embed or a block of text. Kept flat (not fields.conditional) so it serializes
+// to the simple shape the Astro galleryItem schema expects; fields that don't
+// apply to an item's type are ignored.
 const gallery = fields.array(
   fields.object({
     type: fields.select({
@@ -24,8 +25,21 @@ const gallery = fields.array(
       options: [
         { label: 'Image', value: 'image' },
         { label: 'Video embed', value: 'video' },
+        { label: 'Text / chapter heading', value: 'text' },
       ],
       defaultValue: 'image',
+    }),
+    layout: fields.select({
+      label: 'Size (for Image / Video items)',
+      description:
+        'Large = full width. Half = side by side with the next Half item. Carousel = goes into a swipeable strip with the Carousel items next to it. Auto = full width, portraits pair up.',
+      options: [
+        { label: 'Auto', value: 'auto' },
+        { label: 'Large', value: 'large' },
+        { label: 'Half width', value: 'half' },
+        { label: 'Carousel', value: 'carousel' },
+      ],
+      defaultValue: 'auto',
     }),
     src: fields.image({
       label: 'Image (for Image items)',
@@ -45,12 +59,23 @@ const gallery = fields.array(
       label: 'Video ID (for Video items)',
       description: 'e.g. the part after watch?v= (YouTube) or vimeo.com/ (Vimeo).',
     }),
-    caption: fields.text({ label: 'Caption (optional)' }),
+    caption: fields.text({ label: 'Caption (optional, for Image / Video items)' }),
+    heading: fields.text({
+      label: 'Heading (for Text items)',
+      description:
+        'Starts a chapter. If a heading in the body text has the same words, the text column scrolls along with the images.',
+    }),
+    text: fields.text({ label: 'Text (for Text items)', multiline: true }),
   }),
   {
     label: 'Gallery',
-    itemLabel: (p) =>
-      `${p.fields.type.value}${p.fields.caption.value ? ` — ${p.fields.caption.value}` : ''}`,
+    description: 'Images, videos and text shown in the right-hand column, top to bottom.',
+    itemLabel: (p) => {
+      const t = p.fields.type.value;
+      if (t === 'text') return `Text — ${p.fields.heading.value || p.fields.text.value.slice(0, 40) || '…'}`;
+      const size = p.fields.layout.value === 'auto' ? '' : ` (${p.fields.layout.value})`;
+      return `${t}${size}${p.fields.caption.value ? ` — ${p.fields.caption.value}` : ''}`;
+    },
   }
 );
 
@@ -98,6 +123,7 @@ export default config({
           label: 'Cover alt text',
           validation: { length: { min: 1 } },
         }),
+        coverCaption: fields.text({ label: 'Cover caption (optional)' }),
         gallery,
         artists: fields.array(fields.text({ label: 'Artist' }), {
           label: 'Artists',
@@ -154,6 +180,8 @@ export default config({
         relevantWorks,
         poster: fields.image({ label: 'Poster (optional)' }),
         posterAlt: fields.text({ label: 'Poster alt text (if poster set)' }),
+        posterCaption: fields.text({ label: 'Poster caption (optional)' }),
+        gallery,
         artists: fields.array(fields.text({ label: 'Artist' }), {
           label: 'Artists',
           itemLabel: (p) => p.value,
@@ -184,6 +212,7 @@ export default config({
         }),
         cover: fields.image({ label: 'Cover image', validation: { isRequired: true } }),
         coverAlt: fields.text({ label: 'Cover alt text', validation: { length: { min: 1 } } }),
+        coverCaption: fields.text({ label: 'Cover caption (optional)' }),
         gallery,
         relevantWorks,
         featured: fields.checkbox({ label: 'Featured on home page' }),
@@ -212,6 +241,22 @@ export default config({
         contactEmail: fields.text({ label: 'Contact email' }),
         contactText: fields.text({ label: 'Contact intro text', multiline: true }),
         location: fields.text({ label: 'Location' }),
+        enquiries: fields.array(
+          fields.object({
+            title: fields.text({ label: 'Title' }),
+            text: fields.text({ label: 'Short description', multiline: true }),
+            subject: fields.text({ label: 'Email subject' }),
+            prompt: fields.text({
+              label: 'Email template',
+              description: 'Pre-filled into the email so people know what to tell you.',
+              multiline: true,
+            }),
+          }),
+          {
+            label: 'Enquiry types (Contact page)',
+            itemLabel: (p) => p.fields.title.value,
+          }
+        ),
         faq: fields.array(
           fields.object({
             question: fields.text({ label: 'Question' }),
@@ -236,8 +281,45 @@ export default config({
       entryLayout: 'content',
       schema: {
         title: fields.text({ label: 'Page title', defaultValue: 'About' }),
-        intro: fields.text({ label: 'Intro (optional)', multiline: true }),
-        body: fields.markdoc({ label: 'Body' }),
+        intro: fields.text({
+          label: 'Intro (optional)',
+          description: 'The big opening statement. Also used on the homepage.',
+          multiline: true,
+        }),
+        image: fields.image({ label: 'Lead image (optional)' }),
+        imageAlt: fields.text({ label: 'Lead image alt text' }),
+        imageCaption: fields.text({ label: 'Lead image caption (optional)' }),
+        pillars: fields.array(
+          fields.object({
+            title: fields.text({ label: 'Title' }),
+            text: fields.text({ label: 'Text', multiline: true }),
+          }),
+          {
+            label: 'Approach',
+            description: 'Short numbered points shown side by side (three works best).',
+            itemLabel: (p) => p.fields.title.value,
+          }
+        ),
+        quoteTitle: fields.text({ label: 'Pull quote heading (optional)' }),
+        quote: fields.text({ label: 'Pull quote (optional)', multiline: true }),
+        practices: fields.array(
+          fields.object({
+            kind: fields.select({
+              label: 'Links to',
+              description: 'Shows that part of the archive: a count, a link and a few images.',
+              options: [
+                { label: 'Events', value: 'event' },
+                { label: 'Works', value: 'work' },
+                { label: 'Commissions', value: 'commission' },
+              ],
+              defaultValue: 'event',
+            }),
+            title: fields.text({ label: 'Title' }),
+            text: fields.text({ label: 'Text', multiline: true }),
+          }),
+          { label: 'What we do', itemLabel: (p) => p.fields.title.value }
+        ),
+        body: fields.markdoc({ label: 'Body ("Who we are")' }),
       },
     }),
   },

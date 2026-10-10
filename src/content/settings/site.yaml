@@ -7,6 +7,32 @@ heroVideoWebm: ""
 contactEmail: shadowworks.light@gmail.com
 contactText: We’d love to work with you! Please send your enquiries by email and we will get back to you as soon as we can!
 location: We are based between Bristol, Stroud and Falmouth, UK
+enquiries:
+  - title: Event lighting
+    text: Lighting design and live light performance for club nights, parties, festival stages and tours.
+    subject: Event lighting enquiry
+    prompt: |-
+      Event name:
+      Date(s):
+      Venue and city:
+      Capacity:
+      What you have in mind:
+  - title: Book an installation
+    text: Bring Helical, Iris or another of our works to your festival, venue or exhibition, short or long term.
+    subject: Installation booking enquiry
+    prompt: |-
+      Which work:
+      Event and date(s):
+      Venue (indoor or outdoor):
+      Anything else we should know:
+  - title: Commission a piece
+    text: A custom work designed and fabricated to your brief, from LED signage to sculptural light.
+    subject: Commission enquiry
+    prompt: |-
+      About you or your organisation:
+      The brief:
+      Timeline:
+      Rough budget:
 faq:
   - question: What are your rates for Event Lighting?
     answer: We aim to be an affordable option amongst a sea of industry giants. We love working with smaller crews and can be flexible. Due to factors such as location, rigging options and time constraints, we cannot provide a set price, however if you reach out to us with information about your specific idea we will get back to you ASAP with an initial quote.

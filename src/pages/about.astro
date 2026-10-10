@@ -1,24 +1,309 @@
 ---
 import { render } from 'astro:content';
+import { Image } from 'astro:assets';
 import BaseLayout from '../layouts/BaseLayout.astro';
-import { getAbout } from '../lib/queries';
+import { getAbout, getIndexRows, getSettings, type IndexKind } from '../lib/queries';
+import { entryAsset } from '../lib/images';
 
 const about = await getAbout();
 const data = about?.data;
-const rendered = about ? await render(about) : null;
-const Content = rendered?.Content;
+const Content = about ? (await render(about)).Content : null;
 const title = data?.title ?? 'About';
+const settings = (await getSettings()).data;
+const image = about && data?.image ? entryAsset(about, data.image) : undefined;
+
+const HREF: Record<IndexKind, string> = { work: '/works', event: '/events', commission: '/commissions' };
+const NOUN: Record<IndexKind, [string, string]> = {
+  work: ['work', 'works'],
+  event: ['event', 'events'],
+  commission: ['commission', 'commissions'],
+};
+// Each "What we do" row shows its part of the archive: a count and a few images.
+const practices = await Promise.all(
+  (data?.practices ?? []).map(async (p) => {
+    const rows = await getIndexRows(p.kind);
+    const pics = rows
+      .filter((r) => r.image)
+      .sort((a, b) => Number(b.featured) - Number(a.featured))
+      .slice(0, 3);
+    return { ...p, count: rows.length, pics, href: HREF[p.kind], noun: NOUN[p.kind][rows.length === 1 ? 0 : 1] };
+  }),
+);
+const paras = (s: string) => s.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+const num = (i: number) => String(i + 1).padStart(2, '0');
 ---
 
-<BaseLayout title={title} description={data?.intro}>
+<BaseLayout title={title} description={data?.intro} image={image}>
   <h1 class="visually-hidden">{title}</h1>
-  {data?.intro && <p class="intro">{data.intro}</p>}
+
+  {data?.intro && <p class="about-lede">{data.intro}</p>}
+
+  {
+    image && (
+      <figure class="lead">
+        <div class="lead-frame">
+          <Image src={image} alt={data?.imageAlt ?? ''} widths={[800, 1400, 2000, 2600]} sizes="100vw" loading="eager" />
+        </div>
+        {data?.imageCaption && <figcaption class="mu">{data.imageCaption}</figcaption>}
+      </figure>
+    )
+  }
+
   {
     Content && (
       <section class="split">
-        <h2 class="label">{title}</h2>
-        <div class="prose"><Content /></div>
+        <h2 class="label">Who we are</h2>
+        <div class="prose who"><Content /></div>
       </section>
     )
   }
+
+  {
+    data && data.pillars.length > 0 && (
+      <section class="block">
+        <h2 class="label">Approach</h2>
+        <ol class="pillars">
+          {data.pillars.map((p, i) => (
+            <li>
+              <span class="pn">{num(i)}</span>
+              <h3>{p.title}</h3>
+              <p class="mu">{p.text}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
+    )
+  }
+
+  {
+    data?.quote && (
+      <section class="block">
+        {data.quoteTitle && <h2 class="label">{data.quoteTitle}</h2>}
+        <blockquote class="quote">{data.quote}</blockquote>
+      </section>
+    )
+  }
+
+  {
+    practices.length > 0 && (
+      <section class="block">
+        <h2 class="label">What we do</h2>
+        <div class="practices">
+          {practices.map((p, i) => (
+            <article class="practice">
+              <span class="pn">{num(i)}</span>
+              <div class="p-text">
+                <h3>
+                  <a href={p.href} class="hl">{p.title}</a>
+                </h3>
+                <div class="prose">
+                  {paras(p.text).map((t) => <p>{t}</p>)}
+                </div>
+                <a href={p.href} class="hl more">
+                  See all {p.count} {p.noun} →
+                </a>
+              </div>
+              <a href={p.href} class="p-pics" tabindex="-1" aria-hidden="true">
+                {p.pics.map((r) => (
+                  <span class="p-pic">
+                    <Image src={r.image!} alt="" widths={[300, 600]} sizes="(min-width: 860px) 14vw, 30vw" loading="lazy" />
+                  </span>
+                ))}
+              </a>
+            </article>
+          ))}
+        </div>
+      </section>
+    )
+  }
+
+  <section class="cta">
+    <a href="/contact" class="cta-link">Work with us →</a>
+    {settings.contactEmail && <a href={`mailto:${settings.contactEmail}`} class="hl mu">{settings.contactEmail}</a>}
+  </section>
 </BaseLayout>
+
+<style>
+  .about-lede {
+    font-size: calc(var(--intro) * 1.25);
+    font-weight: var(--intro-w);
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    max-width: 26ch;
+    text-wrap: balance;
+  }
+
+  .lead {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .lead-frame {
+    aspect-ratio: 21 / 9;
+    overflow: hidden;
+    background: var(--ph);
+  }
+  .lead-frame :global(img) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .lead figcaption {
+    font-size: 11px;
+  }
+
+  .who {
+    font-size: 17px;
+    line-height: 1.65;
+    max-width: 60ch;
+  }
+
+  .block {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    border-top: 1px solid var(--fg);
+    padding-top: 14px;
+  }
+  .pn {
+    font-size: 11px;
+    color: var(--mu);
+  }
+
+  .pillars {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 32px 40px;
+  }
+  .pillars li {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .pillars h3,
+  .practice h3 {
+    font-size: max(18px, calc(var(--intro) * 0.6));
+    font-weight: var(--intro-w);
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+  }
+  .pillars p {
+    text-transform: none;
+    letter-spacing: 0;
+    font-size: 14px;
+    line-height: 1.6;
+    max-width: 42ch;
+  }
+
+  .quote {
+    margin: 0;
+    font-style: italic;
+    font-size: max(18px, calc(var(--intro) * 0.8));
+    font-weight: var(--intro-w);
+    line-height: 1.4;
+    max-width: 40ch;
+    text-transform: none;
+    letter-spacing: -0.005em;
+    text-wrap: pretty;
+  }
+
+  .practices {
+    display: flex;
+    flex-direction: column;
+  }
+  .practice {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr) minmax(0, 0.9fr);
+    gap: 24px 32px;
+    padding: 24px 0;
+    border-top: 1px solid var(--ln);
+  }
+  .practice:first-child {
+    border-top: 0;
+    padding-top: 4px;
+  }
+  .p-text {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    align-items: flex-start;
+  }
+  .p-text .prose {
+    font-size: 14px;
+    line-height: 1.65;
+    max-width: 58ch;
+  }
+  .more {
+    margin-top: 4px;
+  }
+  .p-pics {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    align-self: start;
+    position: sticky;
+    top: 24px;
+  }
+  .p-pic {
+    aspect-ratio: 4 / 5;
+    overflow: hidden;
+    background: var(--ph);
+  }
+  .p-pic :global(img) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 0.6s;
+  }
+  .p-pics:hover .p-pic :global(img) {
+    transform: scale(1.04);
+  }
+
+  .cta {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 16px 32px;
+    border-top: 1px solid var(--fg);
+    padding-top: 20px;
+  }
+  .cta-link {
+    font-size: clamp(32px, 6vw, 88px);
+    font-weight: var(--intro-w);
+    line-height: 1;
+    letter-spacing: -0.03em;
+    padding: 0 6px;
+    margin: 0 -6px;
+  }
+  .cta-link:hover,
+  .cta-link:focus-visible {
+    background: var(--fg);
+    color: var(--bg);
+    outline: none;
+  }
+
+  @media (max-width: 860px) {
+    .about-lede {
+      font-size: min(calc(var(--intro) * 1.25), 26px);
+    }
+    .lead-frame {
+      aspect-ratio: 4 / 3;
+    }
+    .practice {
+      grid-template-columns: 32px minmax(0, 1fr);
+    }
+    .p-pics {
+      grid-column: 1 / -1;
+      position: static;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .p-pic :global(img) {
+      transition: none;
+    }
+  }
+</style>

@@ -41,6 +41,21 @@ same commit, or the build fails with `InvalidContentEntryFrontmatter`.
 - **Don't rename a work's title/slug after events link to it.** Relationship fields store
   the slug as plain text and won't auto-update; renaming silently breaks the link.
 
+### Galleries, carousels and chapters
+Works, events and commissions all have a `gallery`: a flat list of Image, Video and Text
+items shown top to bottom in the right-hand column of the detail page. Each image/video has
+a `layout` (`auto` | `large` | `half` | `carousel`); consecutive `carousel` items share one
+swipeable strip, and two `half` items sit side by side. A Text item with a `heading` starts
+a **chapter**: if a heading in the body has the same words, the (separately scrolling) text
+column follows the images chapter by chapter, and 2+ chapters get a chapter list. See
+`works/a-moment-of-reflection` for an example. Covers/posters take a `coverCaption` /
+`posterCaption`.
+
+### About and Contact
+About is mostly structured fields (`intro`, lead `image`, `pillars`, `quote`, `practices`
+that link to each part of the archive); the Markdoc body is the "Who we are" text. Contact
+reads Site settings, including `enquiries` (each becomes a pre-filled mailto card).
+
 ### Event dates
 Archive events ported from the old WordPress site often only have a year. Events carry a
 `datePrecision` (`day` | `month` | `year`): set `startDate` to the first day of the
@@ -77,7 +92,8 @@ captions…). The **Tweaks** popup (bottom-right) shows on `npm run dev`, or on 
 once with `?tweaks` (`?tweaks=0` hides it). It overrides values live in that browser only;
 **Copy JSON** gives the values to paste into `src/tweaks.json` to lock them in for everyone.
 Add a new tweak in three places: `tweaks.json`, the `apply()` script in
-`src/layouts/BaseLayout.astro`, and `FIELDS` in `TweaksPanel.astro`.
+`src/layouts/BaseLayout.astro`, and `GROUPS` in `TweaksPanel.astro` (with a one-line `hint`, and a
+`where` selector so hovering the setting outlines what it changes).
 
 ## Media
 - **Images:** co-located in each entry folder, optimized to AVIF/WebP automatically. Keep

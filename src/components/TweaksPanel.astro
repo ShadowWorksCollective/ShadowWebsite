@@ -15,7 +15,7 @@
       <button type="button" class="tw-b" data-tw-close aria-label="Close tweaks">×</button>
     </div>
     <div class="tw-row">
-      <span>Preset</span>
+      <span title="Starting points: A1 light Plex, A2 dark Geist lowercase, A4 dark Azeret UPPERCASE">Presets</span>
       <span class="tw-presets">
         <button type="button" class="tw-b" data-preset="A1">A1</button>
         <button type="button" class="tw-b" data-preset="A2">A2</button>
@@ -29,7 +29,7 @@
       <button type="button" class="tw-b" data-tw-apply>Apply pasted</button>
       <button type="button" class="tw-b" data-tw-reset>Reset</button>
     </div>
-    <p class="tw-note" data-tw-note>Copy JSON and paste it to Claude to lock these in.</p>
+    <p class="tw-note" data-tw-note>Changes only show in this browser. Hover a setting to outline what it changes. When you like it, Copy JSON and paste it to Claude to lock it in for everyone.</p>
   </div>
 </div>
 
@@ -45,30 +45,58 @@
   const sw = (window as unknown as { __sw?: SW }).__sw;
   const root = document.querySelector<HTMLElement>('[data-tweaks]');
 
+  // Each field: what it's called, a one-line hint, and (`where`) a selector for
+  // the part of the page it changes, outlined while you hover the row.
+  type Base = { key: string; label: string; hint: string; where?: string };
   type Field =
-    | { key: string; label: string; options: string[] }
-    | { key: string; label: string; min: number; max: number; step: number }
-    | { key: string; label: string; bool: true };
+    | (Base & { options: [value: string, label: string][] })
+    | (Base & { min: number; max: number; step: number; unit?: string })
+    | (Base & { bool: true });
 
-  const FIELDS: Field[] = [
-    { key: 'font', label: 'Font', options: ['plex', 'geist', 'azeret'] },
-    { key: 'theme', label: 'Default theme', options: ['light', 'dark'] },
-    { key: 'textCase', label: 'Case', options: ['none', 'lower', 'upper'] },
-    { key: 'tracking', label: 'Tracking (em)', min: -0.02, max: 0.12, step: 0.01 },
-    { key: 'fontSize', label: 'Text size', min: 10, max: 16, step: 1 },
-    { key: 'introSize', label: 'Intro size', min: 16, max: 56, step: 1 },
-    { key: 'introWeight', label: 'Intro weight', min: 200, max: 500, step: 100 },
-    { key: 'gutter', label: 'Page margin', min: 16, max: 96, step: 4 },
-    { key: 'carouselHeight', label: 'Carousel height', min: 200, max: 640, step: 10 },
-    { key: 'carouselGap', label: 'Carousel gap', min: 0, max: 40, step: 1 },
-    { key: 'carouselSpeed', label: 'Carousel speed', min: 0, max: 2, step: 0.1 },
-    { key: 'captions', label: 'Captions', options: ['below', 'overlay', 'none'] },
-    { key: 'numbered', label: 'Numbered', bool: true },
-    { key: 'counts', label: 'Tab counts', options: ['inline', 'sup'] },
-    { key: 'thumbs', label: 'Table thumbs', bool: true },
-    { key: 'detailFont', label: 'Detail page font', options: ['site', 'sans'] },
-    { key: 'detailTitleSize', label: 'Detail title size', min: 24, max: 104, step: 2 },
-    { key: 'media', label: 'Detail images', options: ['crop', 'natural'] },
+  const GROUPS: { title: string; fields: Field[] }[] = [
+    {
+      title: 'Type',
+      fields: [
+        { key: 'font', label: 'Font', hint: 'The typeface used across the whole site.', options: [['plex', 'IBM Plex Mono'], ['geist', 'Geist Mono'], ['azeret', 'Azeret Mono']] },
+        { key: 'textCase', label: 'Letter case', hint: 'Forces menus, labels and titles to lower or UPPER case. Long-form text is never changed.', options: [['none', 'As written'], ['lower', 'lowercase'], ['upper', 'UPPERCASE']] },
+        { key: 'tracking', label: 'Letter spacing', hint: 'Space between letters (em). 0 is the font\'s natural spacing.', min: -0.02, max: 0.12, step: 0.01, unit: 'em' },
+        { key: 'fontSize', label: 'Base text size', hint: 'Size of menus, the index table and labels.', min: 10, max: 16, step: 1, unit: 'px' },
+        { key: 'introSize', label: 'Intro size', hint: 'The big statement at the top of the homepage and About page.', where: '.intro, .about-lede', min: 16, max: 56, step: 1, unit: 'px' },
+        { key: 'introWeight', label: 'Intro weight', hint: 'How thin or bold that statement is.', where: '.intro, .about-lede', min: 200, max: 500, step: 100 },
+      ],
+    },
+    {
+      title: 'Colour & space',
+      fields: [
+        { key: 'theme', label: 'Default theme', hint: 'Light or dark for first-time visitors. They can still flip it with the Dark/Light button in the header.', options: [['light', 'Light'], ['dark', 'Dark']] },
+        { key: 'gutter', label: 'Page margin', hint: 'Empty space at the left and right edges of the page (desktop only).', min: 16, max: 96, step: 4, unit: 'px' },
+      ],
+    },
+    {
+      title: 'Homepage carousel',
+      fields: [
+        { key: 'carouselHeight', label: 'Height', hint: 'How tall the featured image strip is.', where: '[data-carousel]', min: 200, max: 640, step: 10, unit: 'px' },
+        { key: 'carouselGap', label: 'Gap', hint: 'Space between images in the strip.', where: '[data-carousel]', min: 0, max: 40, step: 1, unit: 'px' },
+        { key: 'carouselSpeed', label: 'Auto-scroll speed', hint: 'How fast the strip drifts on its own. 0 turns auto-scroll off.', where: '[data-carousel]', min: 0, max: 2, step: 0.1 },
+        { key: 'captions', label: 'Captions', hint: 'Where each image\'s title and year go: under the image, on top of it, or hidden.', where: '[data-carousel] .car-cap, [data-carousel] .car-tag', options: [['below', 'Below image'], ['overlay', 'On the image'], ['none', 'Hidden']] },
+        { key: 'numbered', label: 'Number items', hint: 'Puts 01, 02, 03… before each carousel title.', where: '[data-carousel] .car-t', bool: true },
+      ],
+    },
+    {
+      title: 'Index table',
+      fields: [
+        { key: 'counts', label: 'Tab counts', hint: 'How the number of entries shows on the All / Works / Events tabs: beside the word, or small and raised.', where: '.tabs', options: [['inline', 'Beside: Works 3'], ['sup', 'Raised: Works³']] },
+        { key: 'thumbs', label: 'Thumbnails', hint: 'Shows a small image at the end of each row.', where: '.th-col', bool: true },
+      ],
+    },
+    {
+      title: 'Work / event pages',
+      fields: [
+        { key: 'detailFont', label: 'Text font', hint: 'Use the site font on detail pages, or switch them to a proportional sans for easier reading.', where: '.detail .side', options: [['site', 'Same as site'], ['sans', 'Sans (Instrument)']] },
+        { key: 'detailTitleSize', label: 'Title size', hint: 'Size of the work/event name at the top of the text column.', where: '.detail .title', min: 24, max: 104, step: 2, unit: 'px' },
+        { key: 'media', label: 'Image shape', hint: 'Crop: large images are cut to 3:2 and half-width ones to 4:5 for a tidy grid. Natural: every image keeps its own shape (carousels always do).', where: '.detail .media figure', options: [['crop', 'Crop to grid'], ['natural', 'Natural shape']] },
+      ],
+    },
   ];
 
   const PRESETS: Record<string, T> = {
@@ -113,12 +141,27 @@
         if (input instanceof HTMLInputElement && input.type === 'checkbox') input.checked = !!t[k];
         else input.value = String(t[k]);
         const out = outputs.get(k);
-        if (out) out.textContent = String(t[k]);
+        if (out) out.textContent = String(t[k]) + (out.dataset.unit ?? '');
       }
       json.value = JSON.stringify(t, null, 2);
     };
 
-    for (const f of FIELDS) {
+    const spot = (sel: string | undefined, on: boolean) => {
+      if (!sel) return;
+      document.querySelectorAll(sel).forEach((el) => el.classList.toggle('tw-spot', on));
+    };
+
+    for (const g of GROUPS) {
+      const h = document.createElement('p');
+      h.className = 'tw-group';
+      h.textContent = g.title;
+      fieldsEl.appendChild(h);
+      for (const f of g.fields) fieldsEl.appendChild(fieldRow(f));
+    }
+
+    function fieldRow(f: Field) {
+      const block = document.createElement('div');
+      block.className = 'tw-field';
       const row = document.createElement('label');
       row.className = 'tw-row';
       const name = document.createElement('span');
@@ -127,7 +170,7 @@
       let input: HTMLInputElement | HTMLSelectElement;
       if ('options' in f) {
         input = document.createElement('select');
-        for (const o of f.options) input.add(new Option(o, o));
+        for (const [value, label] of f.options) input.add(new Option(label, value));
       } else if ('bool' in f) {
         input = document.createElement('input');
         input.type = 'checkbox';
@@ -140,6 +183,7 @@
         input.max = String(f.max);
         input.step = String(f.step);
         const out = document.createElement('output');
+        if (f.unit) out.dataset.unit = f.unit;
         outputs.set(f.key, out);
         wrap.append(input, out);
         row.appendChild(wrap);
@@ -152,10 +196,23 @@
             : input instanceof HTMLInputElement && input.type === 'range'
               ? Number(input.value)
               : input.value;
-        commit({ ...sw.tweaks, [f.key]: v });
+        commit({ ...sw!.tweaks, [f.key]: v });
       });
       inputs.set(f.key, input);
-      fieldsEl.appendChild(row);
+      const hint = document.createElement('p');
+      hint.className = 'tw-hint';
+      hint.textContent = f.hint;
+      if (f.where && !document.querySelector(f.where)) {
+        const off = document.createElement('em');
+        off.textContent = ' Not on this page.';
+        hint.appendChild(off);
+      }
+      block.append(row, hint);
+      block.addEventListener('mouseenter', () => spot(f.where, true));
+      block.addEventListener('mouseleave', () => spot(f.where, false));
+      input.addEventListener('focus', () => spot(f.where, true));
+      input.addEventListener('blur', () => spot(f.where, false));
+      return block;
     }
 
     root.querySelectorAll<HTMLButtonElement>('[data-preset]').forEach((b) =>
@@ -222,7 +279,7 @@
     order: 2;
   }
   .tw-panel {
-    width: 300px;
+    width: 320px;
     max-height: calc(100dvh - 72px);
     overflow-y: auto;
     background: var(--bg);
@@ -232,6 +289,9 @@
     display: flex;
     flex-direction: column;
     gap: 6px;
+  }
+  .tw-panel > * {
+    flex-shrink: 0;
   }
   .tw-panel[hidden] {
     display: none;
@@ -268,7 +328,7 @@
   }
   .tw :global(.tw-range) {
     display: grid;
-    grid-template-columns: 1fr 36px;
+    grid-template-columns: 1fr 44px;
     gap: 6px;
     align-items: center;
   }
@@ -305,5 +365,31 @@
   }
   .tw-note {
     color: var(--mu);
+  }
+  .tw :global(.tw-group) {
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px solid var(--ln);
+    font-weight: 500;
+  }
+  .tw :global(.tw-field) {
+    padding: 2px 0 4px;
+  }
+  .tw :global(.tw-hint) {
+    color: var(--mu);
+    font-size: 10px;
+    line-height: 1.4;
+  }
+  .tw :global(.tw-hint em) {
+    font-style: normal;
+    opacity: 0.7;
+  }
+  .tw :global(.tw-field:hover .tw-row > span:first-child) {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  :global(.tw-spot) {
+    outline: 2px dashed #ff2d55 !important;
+    outline-offset: 3px;
   }
 </style>

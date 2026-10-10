@@ -36,32 +36,48 @@ export function entryAsset(entry: AnyEntry, filename: string): ImageMetadata {
   return resolveImage(`${rooted}/${filename}`);
 }
 
+type Layout = 'auto' | 'large' | 'half' | 'carousel';
+
 type GalleryItem = {
-  type: 'image' | 'video';
+  type: 'image' | 'video' | 'text';
+  layout?: Layout;
   src?: string;
   alt?: string;
   provider?: 'youtube' | 'vimeo';
   videoId?: string;
   caption?: string;
+  heading?: string;
+  text?: string;
 };
 
 export type Media =
-  | { type: 'image'; image: ImageMetadata; alt: string; caption?: string }
-  | { type: 'video'; provider: 'youtube' | 'vimeo'; videoId: string; caption?: string };
+  | { type: 'image'; layout: Layout; image: ImageMetadata; alt: string; caption?: string }
+  | { type: 'video'; layout: Layout; provider: 'youtube' | 'vimeo'; videoId: string; caption?: string }
+  | { type: 'text'; heading?: string; text?: string };
 
 /** An entry's lead image (if any) followed by its gallery, resolved for rendering. */
 export function entryMedia(
   entry: AnyEntry,
-  lead?: { src?: string; alt?: string },
+  lead?: { src?: string; alt?: string; caption?: string },
   gallery: GalleryItem[] = [],
 ): Media[] {
   const out: Media[] = [];
-  if (lead?.src) out.push({ type: 'image', image: entryAsset(entry, lead.src), alt: lead.alt ?? '' });
+  if (lead?.src)
+    out.push({
+      type: 'image',
+      layout: 'large',
+      image: entryAsset(entry, lead.src),
+      alt: lead.alt ?? '',
+      caption: lead.caption,
+    });
   for (const g of gallery) {
+    const layout = g.layout ?? 'auto';
     if (g.type === 'image' && g.src)
-      out.push({ type: 'image', image: entryAsset(entry, g.src), alt: g.alt ?? '', caption: g.caption });
+      out.push({ type: 'image', layout, image: entryAsset(entry, g.src), alt: g.alt ?? '', caption: g.caption });
     else if (g.type === 'video' && g.provider && g.videoId)
-      out.push({ type: 'video', provider: g.provider, videoId: g.videoId, caption: g.caption });
+      out.push({ type: 'video', layout, provider: g.provider, videoId: g.videoId, caption: g.caption });
+    else if (g.type === 'text' && (g.heading || g.text))
+      out.push({ type: 'text', heading: g.heading, text: g.text });
   }
   return out;
 }
