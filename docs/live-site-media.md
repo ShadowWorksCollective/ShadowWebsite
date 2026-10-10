@@ -31,7 +31,7 @@ Base URL: `https://intheshadow.works/wp-content/uploads/`
 | `2024/11/Screenshot-2024-11-19-at-23.33.59.png` | `events/culprate-and-friends-green-works-2024/poster.png` |
 | `2024/11/4C102897-…_1_102_o.jpeg` (Skream) | `events/in-motion-skream-the-island-2024/poster.jpg` |
 | `2024/11/9V8A6093.jpg` | `events/end-of-the-line-boomtown-2024/poster.jpg` |
-| `2024/11/Nov-20-Screenshot-from-VSCO.jpeg` | `events/in-motion-firmly-rooted-the-island-2025/poster.jpg` |
+| `2024/11/Nov-20-Screenshot-from-VSCO.jpeg` | `events/in-motion-bakey-and-fixate-the-island-2024/poster.jpg` |
 
 ## Images: not used yet
 - `2026/03/Seasoning-Whale.jpeg`: a second Seasoning Festival @ Studio 18 2025 photo.
