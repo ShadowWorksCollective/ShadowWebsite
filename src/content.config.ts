@@ -65,6 +65,8 @@ const events = defineCollection({
     posterAlt: opt(z.string()),
     artists: z.array(z.string()).default([]),
     ticketUrl: opt(z.url()),
+    featured: z.boolean().default(false), // homepage carousel
+    order: opt(z.coerce.number()), // manual ordering of featured items
     draft: z.boolean().default(false),
   }),
 });

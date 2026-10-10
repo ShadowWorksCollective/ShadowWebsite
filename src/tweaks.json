@@ -1,0 +1,20 @@
+{
+  "font": "plex",
+  "theme": "light",
+  "textCase": "none",
+  "tracking": 0,
+  "fontSize": 13,
+  "introSize": 26,
+  "introWeight": 300,
+  "gutter": 40,
+  "carouselHeight": 400,
+  "carouselGap": 14,
+  "carouselSpeed": 0.5,
+  "captions": "below",
+  "numbered": false,
+  "counts": "inline",
+  "thumbs": true,
+  "detailFont": "site",
+  "detailTitleSize": 44,
+  "media": "crop"
+}

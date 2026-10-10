@@ -1,7 +1,7 @@
 # ShadowWorks website — project guide
 
 Audiovisual artist collective site + self-archiving content store. **Astro 6** (static) +
-**Keystatic** (local mode) CMS, deployed on **Cloudflare Pages**. Minimal, dark, image-forward.
+**Keystatic** (local mode) CMS, deployed on **Cloudflare Pages**. Minimal, black & white ("Index" design), image-forward: colour comes only from the photos.
 
 ## Run it
 
@@ -55,21 +55,36 @@ been shown" list is **derived at build time** by reverse-filtering events
 ## Architecture
 
 - `src/lib/queries.ts` — the data layer. ALL filtering/sorting lives here
-  (`getFeaturedWorks`, `getUpcomingEvents`, `getPastEvents`, `getEventsForWork`, …).
+  (`getIndexRows`, `getFeaturedRows`, `getIndexPage`, `getEventsForWork`, …).
   Components never call `getCollection`.
 - `src/lib/images.ts` — resolves co-located image filenames to optimized `astro:assets`
-  metadata via `import.meta.glob`.
-- `src/components/` — dumb, typed presentation. `EventList` is the single reusable events
-  module (home / events page ×2 / each work page).
+  metadata via `import.meta.glob`; `entryMedia()` builds an entry's cover + gallery list.
+- `src/components/` — dumb, typed presentation:
+  - `IndexTable` — the archive table (works + events + commissions in one list) with the
+    All / Works / Events / Commissions tabs. Live in-place filtering on the homepage;
+    links to `/works`, `/events`, `/commissions` elsewhere.
+  - `FeaturedCarousel` — homepage infinite strip of everything with `featured: true`
+    (works, events and commissions, ordered by `order`). Drag/scroll/arrows, auto-scroll.
+  - `DetailLayout` — the one detail page layout for works, events and commissions
+    (left column of facts + body + "Shown at"; stacked media on the right).
+  - `TweaksPanel` — see Design tweaks below.
 - `src/pages/` — routes; `[slug].astro` pages use `getStaticPaths` + `render()`.
 - `markdoc.config.mjs` — custom body tags: `{% video %}` and `{% callout %}`.
+
+## Design tweaks
+`src/tweaks.json` holds the locked-in design values (font preset, theme, sizes, carousel,
+captions…). The **Tweaks** popup (bottom-right) shows on `npm run dev`, or on any page opened
+once with `?tweaks` (`?tweaks=0` hides it). It overrides values live in that browser only;
+**Copy JSON** gives the values to paste into `src/tweaks.json` to lock them in for everyone.
+Add a new tweak in three places: `tweaks.json`, the `apply()` script in
+`src/layouts/BaseLayout.astro`, and `FIELDS` in `TweaksPanel.astro`.
 
 ## Media
 - **Images:** co-located in each entry folder, optimized to AVIF/WebP automatically. Keep
   them in `src/content/` (NOT `public/`, which is served unoptimized).
 - **Video:** embed YouTube/Vimeo via gallery "Video" items or the `{% video %}` body tag.
-  Self-hosted hero loop: put a compressed mp4/webm in `public/` and set the paths in Site
-  settings (the hero is reduced-motion-gated with a pause control, poster is the LCP).
+  (The Site settings hero video fields are currently unused by the Index design; the hero
+  poster is used as the homepage share image.)
 - `scripts/gen-placeholders.mjs` generated the current placeholder images — replace them
   with real artwork (same filenames, or re-point frontmatter).
 

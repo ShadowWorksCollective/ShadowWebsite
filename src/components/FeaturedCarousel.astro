@@ -1,0 +1,320 @@
+---
+import { Image } from 'astro:assets';
+import type { IndexRow } from '../lib/queries';
+
+/**
+ * Infinite, draggable featured strip. Auto-scrolls (unless reduced motion),
+ * pauses on hover/focus/interaction, and can be scrolled by drag, wheel,
+ * touch or the arrow buttons. The item set is cloned client-side so the loop
+ * is seamless at any viewport width; without JS it's a plain scroll strip.
+ */
+interface Props {
+  items: IndexRow[];
+}
+const { items } = Astro.props;
+---
+
+{
+  items.length > 0 && (
+    <section class="carousel" aria-label="Featured" data-carousel>
+      <div class="car-head">
+        <span class="mu">Featured · drag or scroll</span>
+        <div class="car-arrows">
+          <button type="button" class="arr" data-dir="-1" aria-label="Scroll featured left">←</button>
+          <button type="button" class="arr" data-dir="1" aria-label="Scroll featured right">→</button>
+        </div>
+      </div>
+      <div class="car-scroll" data-scroll>
+        <div class="car-track" data-track>
+          {items.map((it, i) => {
+            const ar = it.image!.width / it.image!.height;
+            return (
+              <a
+                href={it.href}
+                class="car-item"
+                draggable="false"
+                style={`--ar:${ar.toFixed(4)}`}
+              >
+                <span class="car-img">
+                  <Image
+                    src={it.image!}
+                    alt={it.imageAlt}
+                    widths={[400, 700, 1000, 1400]}
+                    sizes={`${Math.round(640 * ar)}px`}
+                    loading={i < 3 ? 'eager' : 'lazy'}
+                    draggable="false"
+                  />
+                  <span class="car-tag">
+                    <span class="car-t" data-n={String(i + 1).padStart(2, '0')}>{it.title}</span>
+                    <span>{it.year}</span>
+                  </span>
+                </span>
+                <span class="car-cap">
+                  <span class="car-t" data-n={String(i + 1).padStart(2, '0')}>{it.title}</span>
+                  <span class="mu">{it.year}</span>
+                </span>
+              </a>
+            );
+          })}
+        </div>
+      </div>
+    </section>
+  )
+}
+
+<script>
+  type SW = { tweaks: { carouselSpeed: number } };
+
+  function init(root: HTMLElement) {
+    const el = root.querySelector<HTMLElement>('[data-scroll]')!;
+    const track = root.querySelector<HTMLElement>('[data-track]')!;
+    const originals = Array.from(track.children) as HTMLElement[];
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+    let unit = 0;
+    let pos = 0;
+    let hover = false;
+    let idle = 0;
+    let drag: { x: number; s: number; moved: boolean } | null = null;
+    let suppressClick = false;
+    let last = performance.now();
+
+    // Clone the set until one set + the viewport fits, so wrapping is invisible.
+    const build = () => {
+      track.querySelectorAll('[data-clone]').forEach((n) => n.remove());
+      const setW = track.scrollWidth;
+      const reps = Math.max(1, Math.ceil(el.clientWidth / Math.max(1, setW)) + 1);
+      for (let r = 0; r < reps; r++) {
+        for (const node of originals) {
+          const c = node.cloneNode(true) as HTMLElement;
+          c.dataset.clone = '';
+          c.setAttribute('aria-hidden', 'true');
+          c.tabIndex = -1;
+          track.appendChild(c);
+        }
+      }
+      const first = track.querySelector<HTMLElement>('[data-clone]');
+      unit = first ? first.offsetLeft - originals[0].offsetLeft : 0;
+      pos = el.scrollLeft;
+    };
+
+    const wrap = () => {
+      if (unit <= 0) return;
+      if (el.scrollLeft >= unit) {
+        el.scrollLeft -= unit;
+        pos -= unit;
+      } else if (el.scrollLeft <= 0) {
+        el.scrollLeft += unit;
+        pos += unit;
+      }
+    };
+
+    const tick = (now: number) => {
+      const dt = Math.min(64, now - last);
+      last = now;
+      const speed = (window as unknown as { __sw?: SW }).__sw?.tweaks.carouselSpeed ?? 0.5;
+      const auto = !reduce.matches && !hover && !drag && Date.now() > idle && speed > 0;
+      if (auto) {
+        pos += (speed * dt) / 16.67;
+        el.scrollLeft = pos;
+      } else {
+        pos = el.scrollLeft;
+      }
+      wrap();
+      requestAnimationFrame(tick);
+    };
+
+    const pause = (ms: number) => (idle = Date.now() + ms);
+
+    root.addEventListener('pointerenter', (e) => e.pointerType === 'mouse' && (hover = true));
+    root.addEventListener('pointerleave', () => (hover = false));
+    root.addEventListener('focusin', () => (hover = true));
+    root.addEventListener('focusout', () => (hover = false));
+    el.addEventListener('wheel', () => pause(2000), { passive: true });
+    el.addEventListener('touchstart', () => pause(3000), { passive: true });
+
+    el.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'mouse' || e.button !== 0) return;
+      drag = { x: e.clientX, s: el.scrollLeft, moved: false };
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      const dx = e.clientX - drag.x;
+      if (!drag.moved && Math.abs(dx) > 5) {
+        drag.moved = true;
+        el.classList.add('dragging');
+      }
+      if (drag.moved) {
+        el.scrollLeft = drag.s - dx;
+        if (el.scrollLeft >= unit && unit > 0) drag.s -= unit;
+        else if (el.scrollLeft <= 0 && unit > 0) drag.s += unit;
+        wrap();
+      }
+    });
+    window.addEventListener('pointerup', () => {
+      if (!drag) return;
+      suppressClick = drag.moved;
+      drag = null;
+      el.classList.remove('dragging');
+      pause(1500);
+    });
+    el.addEventListener(
+      'click',
+      (e) => {
+        if (suppressClick) {
+          e.preventDefault();
+          e.stopPropagation();
+          suppressClick = false;
+        }
+      },
+      true,
+    );
+
+    root.querySelectorAll<HTMLButtonElement>('[data-dir]').forEach((b) =>
+      b.addEventListener('click', () => {
+        pause(2500);
+        el.scrollBy({ left: Number(b.dataset.dir) * el.clientWidth * 0.6, behavior: 'smooth' });
+      }),
+    );
+
+    let t: number | undefined;
+    const rebuild = () => {
+      clearTimeout(t);
+      t = window.setTimeout(build, 150);
+    };
+    window.addEventListener('resize', rebuild);
+    document.addEventListener('sw:tweaks', rebuild);
+
+    build();
+    requestAnimationFrame(tick);
+  }
+
+  document.querySelectorAll<HTMLElement>('[data-carousel]').forEach(init);
+</script>
+
+<style>
+  .carousel {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .car-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .car-arrows {
+    display: flex;
+    gap: 4px;
+  }
+  .arr {
+    width: 44px;
+    height: 32px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .arr:hover,
+  .arr:focus-visible {
+    background: var(--fg);
+    color: var(--bg);
+    outline: none;
+  }
+  .car-scroll {
+    margin: 0 calc(-1 * var(--gutter));
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    cursor: grab;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .car-scroll::-webkit-scrollbar {
+    display: none;
+  }
+  .car-scroll.dragging {
+    cursor: grabbing;
+  }
+  .car-track {
+    display: flex;
+    width: max-content;
+    padding-left: var(--gutter);
+  }
+  .car-item {
+    flex: none;
+    width: calc(var(--car-h) * var(--ar) + var(--car-gap));
+    padding-right: var(--car-gap);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .car-img {
+    position: relative;
+    display: block;
+    height: var(--car-h);
+    overflow: hidden;
+    background: var(--ph);
+  }
+  .car-img :global(img) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    pointer-events: none;
+    transition: transform 0.8s;
+  }
+  .car-item:hover .car-img :global(img) {
+    transform: scale(1.03);
+  }
+  .car-cap {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    min-width: 0;
+  }
+  .car-t {
+    padding: 1px 3px;
+    margin-left: -3px;
+  }
+  .car-item:hover .car-cap .car-t,
+  .car-item:focus-visible .car-cap .car-t {
+    background: var(--fg);
+    color: var(--bg);
+  }
+
+  /* Caption tweak: overlay = inverted tag on the photo (A4); none = image only. */
+  .car-tag {
+    display: none;
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    background: var(--bg);
+    color: var(--fg);
+    padding: 6px 10px;
+    font-size: 10px;
+    gap: 12px;
+  }
+  .car-tag .car-t {
+    padding: 0;
+    margin: 0;
+  }
+  .car-item:hover .car-tag,
+  .car-item:focus-visible .car-tag {
+    background: var(--fg);
+    color: var(--bg);
+  }
+  :global(:root[data-captions='overlay']) .car-tag {
+    display: flex;
+  }
+  :global(:root[data-captions='overlay']) .car-cap,
+  :global(:root[data-captions='none']) .car-cap {
+    display: none;
+  }
+
+  /* Numbered tweak (A2): "01 Helical". */
+  :global(:root[data-numbered='true']) .car-item .car-t::before {
+    content: attr(data-n) '\00a0\00a0';
+    color: var(--mu);
+  }
+  .car-item:hover .car-t::before {
+    color: inherit;
+  }
+</style>

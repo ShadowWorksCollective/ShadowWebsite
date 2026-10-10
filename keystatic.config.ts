@@ -159,6 +159,8 @@ export default config({
           itemLabel: (p) => p.value,
         }),
         ticketUrl: fields.url({ label: 'Ticket / RSVP link (optional)' }),
+        featured: fields.checkbox({ label: 'Featured on home page' }),
+        order: fields.integer({ label: 'Featured order (optional)' }),
         draft: fields.checkbox({ label: 'Draft (hidden from production)' }),
         body: fields.markdoc({ label: 'Details' }),
       },

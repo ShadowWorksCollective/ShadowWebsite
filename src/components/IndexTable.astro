@@ -1,0 +1,229 @@
+---
+import { Image } from 'astro:assets';
+import type { IndexKind, IndexRow } from '../lib/queries';
+
+/**
+ * The archive table: works, events and commissions in one list. Filter tabs
+ * are links to /works, /events, /commissions; with `live`, they filter the
+ * table in place instead (homepage).
+ */
+interface Props {
+  rows: IndexRow[];
+  heading?: string;
+  /** Show the All / Works / Events / Commissions tabs. */
+  filters?: boolean;
+  /** Which tab is active (undefined = All). */
+  current?: IndexKind;
+  /** Counts for each tab (defaults to counting `rows`). */
+  counts?: Record<IndexKind | 'all', number>;
+  live?: boolean;
+  emptyText?: string;
+}
+
+const {
+  rows,
+  heading = 'Index',
+  filters = false,
+  current,
+  live = false,
+  emptyText = 'Nothing here yet.',
+} = Astro.props;
+
+const count = (k?: IndexKind) => (k ? rows.filter((r) => r.kind === k).length : rows.length);
+const counts = Astro.props.counts ?? {
+  all: count(),
+  work: count('work'),
+  event: count('event'),
+  commission: count('commission'),
+};
+
+const TABS: { key: IndexKind | 'all'; label: string; href: string }[] = [
+  { key: 'all', label: 'All', href: '/' },
+  { key: 'work', label: 'Works', href: '/works' },
+  { key: 'event', label: 'Events', href: '/events' },
+  { key: 'commission', label: 'Commissions', href: '/commissions' },
+];
+const KIND_LABEL: Record<IndexKind, string> = {
+  work: 'Work',
+  event: 'Event',
+  commission: 'Commission',
+};
+const active = current ?? 'all';
+---
+
+<section class="index" data-index={live ? 'live' : undefined}>
+  <div class="index-head">
+    <h2 class="index-title">{heading}</h2>
+    {
+      filters && (
+        <nav class="tabs" aria-label="Filter the index">
+          {TABS.map((t) => (
+            <a
+              href={t.href}
+              class:list={['fb', { on: t.key === active }]}
+              data-filter={t.key}
+              aria-current={t.key === active ? 'true' : undefined}
+            >
+              {t.label}
+              <span class="n">{counts[t.key]}</span>
+            </a>
+          ))}
+        </nav>
+      )
+    }
+  </div>
+
+  <div class="row row-head label" aria-hidden="true">
+    <span>Year</span><span>Title</span><span class="hide">Type</span><span class="hide">Place</span><span class="hide th-col"></span>
+  </div>
+
+  {rows.length === 0 && <p class="empty mu">{emptyText}</p>}
+
+  <ul class="rows">
+    {
+      rows.map((r) => (
+        <li data-kind={r.kind}>
+          <a href={r.href} class="row">
+            <span class="mu">{r.year}</span>
+            <span class="t">{r.title}</span>
+            <span class="mu hide">
+              {KIND_LABEL[r.kind]}
+              {r.upcoming && ' · Upcoming'}
+            </span>
+            <span class="mu hide">{r.place}</span>
+            {r.image ? (
+              <span class="th hide th-col">
+                <Image src={r.image} alt="" widths={[96, 160]} sizes="72px" loading="lazy" />
+              </span>
+            ) : (
+              <span class="hide" />
+            )}
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+</section>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-index="live"]').forEach((root) => {
+    const tabs = root.querySelectorAll<HTMLAnchorElement>('[data-filter]');
+    const items = root.querySelectorAll<HTMLElement>('[data-kind]');
+    tabs.forEach((tab) =>
+      tab.addEventListener('click', (e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey) return; // let "open in new tab" work
+        e.preventDefault();
+        const k = tab.dataset.filter;
+        tabs.forEach((t) => {
+          const on = t === tab;
+          t.classList.toggle('on', on);
+          if (on) t.setAttribute('aria-current', 'true');
+          else t.removeAttribute('aria-current');
+        });
+        items.forEach((it) => (it.hidden = k !== 'all' && it.dataset.kind !== k));
+      }),
+    );
+  });
+</script>
+
+<style>
+  .index {
+    display: flex;
+    flex-direction: column;
+  }
+  .index-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 16px;
+    padding-bottom: 14px;
+  }
+  .index-title {
+    font-size: 1em;
+    font-weight: 500;
+  }
+
+  /* 03B tabs: borderless, inverted when active or hovered. */
+  .tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .fb {
+    padding: 3px 8px;
+  }
+  .fb:hover,
+  .fb:focus-visible,
+  .fb.on {
+    background: var(--fg);
+    color: var(--bg);
+    outline: none;
+  }
+  .n {
+    margin-left: 0.5ch;
+  }
+  :global(:root[data-counts='sup']) .n {
+    margin-left: 0.2ch;
+    font-size: 0.7em;
+    vertical-align: super;
+    line-height: 0;
+  }
+
+  .rows {
+    list-style: none;
+    padding: 0;
+  }
+  .row {
+    display: grid;
+    grid-template-columns: 72px minmax(0, 2.2fr) 120px minmax(0, 1.3fr) 88px;
+    gap: 24px;
+    align-items: center;
+    padding: 8px 6px;
+    margin: 0 -6px;
+    border-top: 1px solid var(--ln);
+    min-height: 49px;
+  }
+  .row-head {
+    border-top: 1px solid var(--fg);
+    min-height: 0;
+  }
+  a.row:hover,
+  a.row:focus-visible {
+    background: var(--fg);
+    color: var(--bg);
+    outline: none;
+  }
+  a.row:hover .mu,
+  a.row:focus-visible .mu {
+    color: var(--bg);
+  }
+  .t {
+    font-size: 1.15em;
+  }
+  .th {
+    height: 48px;
+    overflow: hidden;
+    background: var(--ph);
+  }
+  .th :global(img) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  :global(:root[data-thumbs='false']) .th-col {
+    visibility: hidden;
+  }
+  .empty {
+    padding: 12px 0;
+    border-top: 1px solid var(--ln);
+  }
+  @media (max-width: 860px) {
+    .row {
+      grid-template-columns: 52px 1fr;
+    }
+    .row .hide {
+      display: none;
+    }
+  }
+</style>

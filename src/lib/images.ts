@@ -35,3 +35,33 @@ export function entryAsset(entry: AnyEntry, filename: string): ImageMetadata {
   const rooted = dir.startsWith('/') ? dir : `/${dir}`;
   return resolveImage(`${rooted}/${filename}`);
 }
+
+type GalleryItem = {
+  type: 'image' | 'video';
+  src?: string;
+  alt?: string;
+  provider?: 'youtube' | 'vimeo';
+  videoId?: string;
+  caption?: string;
+};
+
+export type Media =
+  | { type: 'image'; image: ImageMetadata; alt: string; caption?: string }
+  | { type: 'video'; provider: 'youtube' | 'vimeo'; videoId: string; caption?: string };
+
+/** An entry's lead image (if any) followed by its gallery, resolved for rendering. */
+export function entryMedia(
+  entry: AnyEntry,
+  lead?: { src?: string; alt?: string },
+  gallery: GalleryItem[] = [],
+): Media[] {
+  const out: Media[] = [];
+  if (lead?.src) out.push({ type: 'image', image: entryAsset(entry, lead.src), alt: lead.alt ?? '' });
+  for (const g of gallery) {
+    if (g.type === 'image' && g.src)
+      out.push({ type: 'image', image: entryAsset(entry, g.src), alt: g.alt ?? '', caption: g.caption });
+    else if (g.type === 'video' && g.provider && g.videoId)
+      out.push({ type: 'video', provider: g.provider, videoId: g.videoId, caption: g.caption });
+  }
+  return out;
+}

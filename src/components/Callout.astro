@@ -15,23 +15,16 @@ const labels = { note: 'Note', info: 'Info', warning: 'Heads up' } as const;
 
 <style>
   .callout {
-    border: 1px solid var(--line);
-    border-left: 3px solid var(--accent);
-    background: var(--bg-elev);
-    border-radius: var(--radius);
-    padding: 1rem 1.2rem;
+    border-left: 1px solid var(--fg);
+    padding: 0.2rem 0 0.2rem 1rem;
     margin-block: 1.5em;
   }
   .callout--warning {
-    border-left-color: #ffb454;
+    border-left-width: 3px;
   }
   .callout-title {
-    font-weight: 600;
-    color: var(--fg);
+    font-weight: 500;
     margin-bottom: 0.25rem;
-  }
-  .callout-body {
-    color: var(--fg-dim);
   }
   .callout-body :global(> * + *) {
     margin-top: 0.6em;

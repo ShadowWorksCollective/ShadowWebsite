@@ -3,6 +3,8 @@ import '../styles/global.css';
 import SEO from '../components/SEO.astro';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
+import TweaksPanel from '../components/TweaksPanel.astro';
+import { TWEAK_DEFAULTS, FONT_FAMILIES } from '../lib/tweaks';
 import type { ImageMetadata } from 'astro';
 
 interface Props {
@@ -13,23 +15,101 @@ interface Props {
 }
 
 const { title, description, image, article } = Astro.props;
+const defaults = TWEAK_DEFAULTS;
+const fonts = FONT_FAMILIES;
+const dev = import.meta.env.DEV;
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme={defaults.theme}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <meta name="generator" content={Astro.generator} />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <SEO title={title} description={description} image={image} article={article} />
+    <!-- Applies the design tweaks before first paint (no flash). -->
+    <script is:inline define:vars={{ defaults, fonts, dev }}>
+      (function () {
+        var d = document.documentElement;
+        var ls = {
+          get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+          set: function (k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} },
+        };
+        var q = new URLSearchParams(location.search).get('tweaks');
+        if (q !== null) ls.set('sw-tweaks-on', q === '0' || q === 'off' ? null : '1');
+        var enabled = dev || ls.get('sw-tweaks-on') === '1';
+        var saved = {};
+        if (enabled) { try { saved = JSON.parse(ls.get('sw-tweaks') || '{}'); } catch (e) {} }
+
+        function apply(t) {
+          var s = d.style;
+          d.dataset.font = t.font;
+          d.dataset.case = t.textCase;
+          d.dataset.captions = t.captions;
+          d.dataset.numbered = String(!!t.numbered);
+          d.dataset.counts = t.counts;
+          d.dataset.thumbs = String(!!t.thumbs);
+          d.dataset.detailFont = t.detailFont;
+          d.dataset.media = t.media;
+          s.setProperty('--fs', t.fontSize + 'px');
+          s.setProperty('--intro', t.introSize + 'px');
+          s.setProperty('--intro-w', String(t.introWeight));
+          s.setProperty('--track', t.tracking + 'em');
+          s.setProperty('--gutter', t.gutter + 'px');
+          s.setProperty('--car-h', t.carouselHeight + 'px');
+          s.setProperty('--car-gap', t.carouselGap + 'px');
+          s.setProperty('--detail-title', t.detailTitleSize + 'px');
+          var need = [t.font];
+          if (t.detailFont === 'sans') need.push('sans');
+          need.forEach(function (f) {
+            if (!fonts[f] || document.getElementById('font-' + f)) return;
+            var l = document.createElement('link');
+            l.id = 'font-' + f;
+            l.rel = 'stylesheet';
+            l.href = 'https://fonts.googleapis.com/css2?family=' + fonts[f] + '&display=swap';
+            document.head.appendChild(l);
+          });
+          d.dataset.theme = ls.get('sw-theme') || t.theme;
+        }
+
+        window.__sw = {
+          defaults: defaults,
+          enabled: enabled,
+          tweaks: Object.assign({}, defaults, saved),
+          ls: ls,
+          apply: function (t) {
+            window.__sw.tweaks = t;
+            apply(t);
+            document.dispatchEvent(new CustomEvent('sw:tweaks', { detail: t }));
+          },
+        };
+        apply(window.__sw.tweaks);
+      })();
+    </script>
   </head>
   <body>
     <a href="#main" class="skip-link">Skip to content</a>
-    <Header />
-    <main id="main">
-      <slot />
-    </main>
-    <Footer />
+    <div class="page">
+      <Header />
+      <main id="main">
+        <slot />
+      </main>
+      <Footer />
+    </div>
+    <TweaksPanel />
   </body>
 </html>
+
+<style>
+  main {
+    display: flex;
+    flex-direction: column;
+    gap: 64px;
+  }
+  @media (max-width: 860px) {
+    main { gap: 48px; }
+  }
+</style>

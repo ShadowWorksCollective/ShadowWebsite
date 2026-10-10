@@ -36,10 +36,8 @@ const label = title ?? (provider === 'youtube' ? 'YouTube video' : 'Vimeo video'
   .frame {
     position: relative;
     aspect-ratio: 16 / 9;
-    border-radius: var(--radius);
     overflow: hidden;
-    background: #000;
-    border: 1px solid var(--line);
+    background: var(--ph);
   }
   iframe {
     position: absolute;
@@ -49,8 +47,8 @@ const label = title ?? (provider === 'youtube' ? 'YouTube video' : 'Vimeo video'
     border: 0;
   }
   figcaption {
-    color: var(--muted);
-    font-size: var(--step--1);
+    color: var(--mu);
+    font-size: 11px;
     margin-top: 0.5rem;
   }
 </style>

@@ -7,24 +7,18 @@ const about = await getAbout();
 const data = about?.data;
 const rendered = about ? await render(about) : null;
 const Content = rendered?.Content;
+const title = data?.title ?? 'About';
 ---
 
-<BaseLayout title={data?.title ?? 'About'} description={data?.intro}>
-  <section class="section container container--narrow">
-    <p class="eyebrow">About</p>
-    <h1>{data?.title ?? 'About'}</h1>
-    {data?.intro && <p class="lead dim">{data.intro}</p>}
-    {Content && <div class="prose body"><Content /></div>}
-  </section>
+<BaseLayout title={title} description={data?.intro}>
+  <h1 class="visually-hidden">{title}</h1>
+  {data?.intro && <p class="intro">{data.intro}</p>}
+  {
+    Content && (
+      <section class="split">
+        <h2 class="label">{title}</h2>
+        <div class="prose"><Content /></div>
+      </section>
+    )
+  }
 </BaseLayout>
-
-<style>
-  .lead {
-    margin-top: 0.6rem;
-    font-size: var(--step-1);
-    max-width: 60ch;
-  }
-  .body {
-    margin-top: var(--section-y);
-  }
-</style>

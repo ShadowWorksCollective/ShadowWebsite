@@ -1,0 +1,265 @@
+---
+import { Image } from 'astro:assets';
+import type { Media } from '../lib/images';
+import VideoEmbed from './VideoEmbed.astro';
+
+/**
+ * The one detail layout for works, events and commissions ("03 Index"):
+ * a sticky left column with title, facts, body and related lists; stacked
+ * media on the right. The first image leads full-width, landscape images run
+ * full-width, consecutive portrait images pair up.
+ */
+type MediaItem = Media;
+
+export interface RelatedList {
+  heading: string;
+  items: { href: string; title: string; aside?: string }[];
+}
+
+interface Props {
+  title: string;
+  meta: { label: string; value: string; href?: string }[];
+  media: MediaItem[];
+  related?: RelatedList[];
+  prev?: { href: string; title: string };
+  next?: { href: string; title: string };
+  back?: { href: string; label: string };
+}
+
+const { title, meta, media, related = [], prev, next, back = { href: '/', label: 'Index' } } =
+  Astro.props;
+
+type Block = { kind: 'full'; lead: boolean; item: MediaItem; n: number } | { kind: 'pair'; items: [MediaItem, number][] };
+const isPortrait = (m: MediaItem) => m.type === 'image' && m.image.height > m.image.width;
+const blocks: Block[] = [];
+media.forEach((m, i) => {
+  const lastBlock = blocks.at(-1);
+  if (i > 0 && isPortrait(m)) {
+    if (lastBlock?.kind === 'pair' && lastBlock.items.length === 1) lastBlock.items.push([m, i + 1]);
+    else blocks.push({ kind: 'pair', items: [[m, i + 1]] });
+  } else {
+    blocks.push({ kind: 'full', lead: i === 0, item: m, n: i + 1 });
+  }
+});
+const total = media.length;
+const chip = (n: number, caption?: string) => `${n} / ${total}${caption ? ` · ${caption}` : ''}`;
+const ratio = (m: MediaItem) => (m.type === 'image' ? `${m.image.width} / ${m.image.height}` : '16 / 9');
+---
+
+<article class="detail">
+  <aside class="side">
+    <a href={back.href} class="hl mu back">← {back.label}</a>
+    <h1 class="title">{title}</h1>
+    {
+      meta.length > 0 && (
+        <dl class="meta">
+          {meta.map((m) => (
+            <>
+              <dt class="mu">{m.label}</dt>
+              <dd>{m.href ? <a href={m.href} class="hl" target={m.href.startsWith('http') ? '_blank' : undefined} rel="noopener">{m.value}</a> : m.value}</dd>
+            </>
+          ))}
+        </dl>
+      )
+    }
+    <div class="prose body"><slot /></div>
+    {
+      related.map((list) =>
+        list.items.length > 0 && (
+          <div class="related">
+            <span class="label">{list.heading}</span>
+            {list.items.map((it) => (
+              <a href={it.href} class="rel">
+                <span>{it.title}</span>
+                {it.aside && <span class="mu">{it.aside}</span>}
+              </a>
+            ))}
+          </div>
+        ),
+      )
+    }
+  </aside>
+
+  <div class="media">
+    {
+      blocks.map((b) =>
+        b.kind === 'full' ? (
+          b.item.type === 'image' ? (
+            <figure class:list={['m', { lead: b.lead }]} style={`--ar-nat:${ratio(b.item)}`}>
+              <Image
+                src={b.item.image}
+                alt={b.item.alt}
+                widths={[640, 1000, 1400, 1920]}
+                sizes="(min-width: 860px) calc(100vw - 440px), 100vw"
+                loading={b.lead ? 'eager' : 'lazy'}
+              />
+              {total > 1 || b.item.caption ? <figcaption>{chip(b.n, b.item.caption)}</figcaption> : null}
+            </figure>
+          ) : (
+            <div class="m-video">
+              <VideoEmbed provider={b.item.provider} videoId={b.item.videoId} />
+              <span class="mu">{chip(b.n, b.item.caption)}</span>
+            </div>
+          )
+        ) : (
+          <div class="pair">
+            {b.items.map(([m, n]) =>
+              m.type === 'image' ? (
+                <figure class="m half" style={`--ar-nat:${ratio(m)}`}>
+                  <Image
+                    src={m.image}
+                    alt={m.alt}
+                    widths={[480, 800, 1200]}
+                    sizes="(min-width: 860px) calc(50vw - 220px), 100vw"
+                    loading="lazy"
+                  />
+                  <figcaption>{chip(n, m.caption)}</figcaption>
+                </figure>
+              ) : null,
+            )}
+          </div>
+        ),
+      )
+    }
+  </div>
+</article>
+
+{
+  (prev || next) && (
+    <nav class="pager" aria-label="More">
+      {prev ? <a href={prev.href} class="hl">← {prev.title}</a> : <span />}
+      {next ? <a href={next.href} class="hl">{next.title} →</a> : <span />}
+    </nav>
+  )
+}
+
+<style>
+  .detail {
+    display: flex;
+    gap: 64px;
+    align-items: flex-start;
+    font-family: var(--font-detail);
+  }
+  .side {
+    width: 300px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+  }
+  .back {
+    align-self: flex-start;
+  }
+  .title {
+    font-weight: 400;
+    font-size: var(--detail-title);
+    line-height: 1.05;
+    letter-spacing: -0.015em;
+  }
+  .meta {
+    display: grid;
+    grid-template-columns: 96px 1fr;
+    gap: 6px 12px;
+  }
+  .body {
+    font-size: 1em;
+    line-height: 1.6;
+  }
+  :global(:root[data-detail-font='sans']) .body {
+    font-size: 15px;
+  }
+  .related {
+    display: flex;
+    flex-direction: column;
+    border-top: 1px solid var(--fg);
+  }
+  .related .label {
+    padding: 10px 0;
+  }
+  .rel {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    border-top: 1px solid var(--ln);
+    padding: 10px 6px;
+    margin: 0 -6px;
+  }
+  .rel:hover,
+  .rel:focus-visible {
+    background: var(--fg);
+    color: var(--bg);
+    outline: none;
+  }
+  .rel:hover .mu,
+  .rel:focus-visible .mu {
+    color: var(--bg);
+  }
+
+  .media {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .pair {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    align-items: start;
+  }
+  .m {
+    position: relative;
+    overflow: hidden;
+    background: var(--ph);
+    aspect-ratio: var(--ar-nat);
+  }
+  /* Crop mode (default): lead image 3:2, paired portraits 4:5, as in the 03 design. */
+  :global(:root[data-media='crop']) .m.lead {
+    aspect-ratio: 3 / 2;
+  }
+  :global(:root[data-media='crop']) .m.half {
+    aspect-ratio: 4 / 5;
+  }
+  .m :global(img) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  figcaption {
+    position: absolute;
+    left: 10px;
+    bottom: 8px;
+    font-size: 11px;
+    background: var(--bg);
+    color: var(--mu);
+    padding: 0 4px;
+  }
+  .m-video {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 11px;
+  }
+
+  .pager {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    border-top: 1px solid var(--fg);
+    padding-top: 14px;
+  }
+
+  @media (max-width: 860px) {
+    .detail {
+      flex-direction: column;
+      gap: 32px;
+    }
+    .side {
+      width: auto;
+    }
+    .title {
+      font-size: min(var(--detail-title), 36px);
+    }
+  }
+</style>

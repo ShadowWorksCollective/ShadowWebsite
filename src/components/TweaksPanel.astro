@@ -1,0 +1,309 @@
+---
+/**
+ * Design tweaks popup. Shown on `npm run dev`, or on any page opened once with
+ * ?tweaks (turn off with ?tweaks=0). Changes apply live and persist in this
+ * browser only. "Copy JSON" gives the values to paste into src/tweaks.json
+ * (or to Claude) to lock them in for everyone.
+ */
+---
+
+<div class="tw" data-tweaks hidden>
+  <button type="button" class="tw-open" data-tw-open aria-expanded="false" aria-controls="tw-panel">Tweaks</button>
+  <div class="tw-panel" id="tw-panel" role="dialog" aria-label="Design tweaks" hidden>
+    <div class="tw-head">
+      <strong>Tweaks</strong>
+      <button type="button" class="tw-b" data-tw-close aria-label="Close tweaks">×</button>
+    </div>
+    <div class="tw-row">
+      <span>Preset</span>
+      <span class="tw-presets">
+        <button type="button" class="tw-b" data-preset="A1">A1</button>
+        <button type="button" class="tw-b" data-preset="A2">A2</button>
+        <button type="button" class="tw-b" data-preset="A4">A4</button>
+      </span>
+    </div>
+    <div data-tw-fields></div>
+    <textarea class="tw-json" data-tw-json rows="7" spellcheck="false" aria-label="Tweaks JSON"></textarea>
+    <div class="tw-actions">
+      <button type="button" class="tw-b" data-tw-copy>Copy JSON</button>
+      <button type="button" class="tw-b" data-tw-apply>Apply pasted</button>
+      <button type="button" class="tw-b" data-tw-reset>Reset</button>
+    </div>
+    <p class="tw-note" data-tw-note>Copy JSON and paste it to Claude to lock these in.</p>
+  </div>
+</div>
+
+<script>
+  type T = Record<string, string | number | boolean>;
+  type SW = {
+    defaults: T;
+    enabled: boolean;
+    tweaks: T;
+    ls: { get(k: string): string | null; set(k: string, v: string | null): void };
+    apply(t: T): void;
+  };
+  const sw = (window as unknown as { __sw?: SW }).__sw;
+  const root = document.querySelector<HTMLElement>('[data-tweaks]');
+
+  type Field =
+    | { key: string; label: string; options: string[] }
+    | { key: string; label: string; min: number; max: number; step: number }
+    | { key: string; label: string; bool: true };
+
+  const FIELDS: Field[] = [
+    { key: 'font', label: 'Font', options: ['plex', 'geist', 'azeret'] },
+    { key: 'theme', label: 'Default theme', options: ['light', 'dark'] },
+    { key: 'textCase', label: 'Case', options: ['none', 'lower', 'upper'] },
+    { key: 'tracking', label: 'Tracking (em)', min: -0.02, max: 0.12, step: 0.01 },
+    { key: 'fontSize', label: 'Text size', min: 10, max: 16, step: 1 },
+    { key: 'introSize', label: 'Intro size', min: 16, max: 56, step: 1 },
+    { key: 'introWeight', label: 'Intro weight', min: 200, max: 500, step: 100 },
+    { key: 'gutter', label: 'Page margin', min: 16, max: 96, step: 4 },
+    { key: 'carouselHeight', label: 'Carousel height', min: 200, max: 640, step: 10 },
+    { key: 'carouselGap', label: 'Carousel gap', min: 0, max: 40, step: 1 },
+    { key: 'carouselSpeed', label: 'Carousel speed', min: 0, max: 2, step: 0.1 },
+    { key: 'captions', label: 'Captions', options: ['below', 'overlay', 'none'] },
+    { key: 'numbered', label: 'Numbered', bool: true },
+    { key: 'counts', label: 'Tab counts', options: ['inline', 'sup'] },
+    { key: 'thumbs', label: 'Table thumbs', bool: true },
+    { key: 'detailFont', label: 'Detail page font', options: ['site', 'sans'] },
+    { key: 'detailTitleSize', label: 'Detail title size', min: 24, max: 104, step: 2 },
+    { key: 'media', label: 'Detail images', options: ['crop', 'natural'] },
+  ];
+
+  const PRESETS: Record<string, T> = {
+    A1: { font: 'plex', theme: 'light', textCase: 'none', tracking: 0, fontSize: 13, introSize: 26, introWeight: 300, carouselHeight: 400, carouselGap: 14, captions: 'below', numbered: false, counts: 'inline' },
+    A2: { font: 'geist', theme: 'dark', textCase: 'lower', tracking: 0, fontSize: 12, introSize: 36, introWeight: 300, carouselHeight: 440, carouselGap: 6, captions: 'below', numbered: true, counts: 'sup' },
+    A4: { font: 'azeret', theme: 'dark', textCase: 'upper', tracking: 0.06, fontSize: 11, introSize: 30, introWeight: 200, carouselHeight: 380, carouselGap: 2, captions: 'overlay', numbered: false, counts: 'inline' },
+  };
+
+  if (sw && root && sw.enabled) {
+    root.hidden = false;
+    const panel = root.querySelector<HTMLElement>('.tw-panel')!;
+    const openBtn = root.querySelector<HTMLButtonElement>('[data-tw-open]')!;
+    const fieldsEl = root.querySelector<HTMLElement>('[data-tw-fields]')!;
+    const json = root.querySelector<HTMLTextAreaElement>('[data-tw-json]')!;
+    const note = root.querySelector<HTMLElement>('[data-tw-note]')!;
+    const inputs = new Map<string, HTMLInputElement | HTMLSelectElement>();
+    const outputs = new Map<string, HTMLElement>();
+
+    const setOpen = (open: boolean) => {
+      panel.hidden = !open;
+      openBtn.setAttribute('aria-expanded', String(open));
+      sw.ls.set('sw-tweaks-open', open ? '1' : null);
+    };
+
+    const commit = (t: T) => {
+      // Only keep known keys, coerced to the default's type.
+      const clean: T = {};
+      for (const k of Object.keys(sw.defaults)) {
+        const d = sw.defaults[k];
+        const v = k in t ? t[k] : d;
+        clean[k] = typeof d === 'number' ? Number(v) : typeof d === 'boolean' ? v === true || v === 'true' : String(v);
+      }
+      sw.ls.set('sw-tweaks', JSON.stringify(clean));
+      if ('theme' in t && t.theme !== sw.tweaks.theme) sw.ls.set('sw-theme', null);
+      sw.apply(clean);
+      sync();
+    };
+
+    const sync = () => {
+      const t = sw.tweaks;
+      for (const [k, input] of inputs) {
+        if (input instanceof HTMLInputElement && input.type === 'checkbox') input.checked = !!t[k];
+        else input.value = String(t[k]);
+        const out = outputs.get(k);
+        if (out) out.textContent = String(t[k]);
+      }
+      json.value = JSON.stringify(t, null, 2);
+    };
+
+    for (const f of FIELDS) {
+      const row = document.createElement('label');
+      row.className = 'tw-row';
+      const name = document.createElement('span');
+      name.textContent = f.label;
+      row.appendChild(name);
+      let input: HTMLInputElement | HTMLSelectElement;
+      if ('options' in f) {
+        input = document.createElement('select');
+        for (const o of f.options) input.add(new Option(o, o));
+      } else if ('bool' in f) {
+        input = document.createElement('input');
+        input.type = 'checkbox';
+      } else {
+        const wrap = document.createElement('span');
+        wrap.className = 'tw-range';
+        input = document.createElement('input');
+        input.type = 'range';
+        input.min = String(f.min);
+        input.max = String(f.max);
+        input.step = String(f.step);
+        const out = document.createElement('output');
+        outputs.set(f.key, out);
+        wrap.append(input, out);
+        row.appendChild(wrap);
+      }
+      if (!input.parentElement) row.appendChild(input);
+      input.addEventListener('input', () => {
+        const v =
+          input instanceof HTMLInputElement && input.type === 'checkbox'
+            ? input.checked
+            : input instanceof HTMLInputElement && input.type === 'range'
+              ? Number(input.value)
+              : input.value;
+        commit({ ...sw.tweaks, [f.key]: v });
+      });
+      inputs.set(f.key, input);
+      fieldsEl.appendChild(row);
+    }
+
+    root.querySelectorAll<HTMLButtonElement>('[data-preset]').forEach((b) =>
+      b.addEventListener('click', () => commit({ ...sw.tweaks, ...PRESETS[b.dataset.preset!] })),
+    );
+    root.querySelector('[data-tw-copy]')!.addEventListener('click', async () => {
+      json.value = JSON.stringify(sw.tweaks, null, 2);
+      try {
+        await navigator.clipboard.writeText(json.value);
+        note.textContent = 'Copied. Paste it to Claude to lock it in.';
+      } catch {
+        json.select();
+        note.textContent = 'Select the text above and copy it.';
+      }
+    });
+    root.querySelector('[data-tw-apply]')!.addEventListener('click', () => {
+      try {
+        commit({ ...sw.tweaks, ...JSON.parse(json.value) });
+        note.textContent = 'Applied.';
+      } catch {
+        note.textContent = "That isn't valid JSON.";
+      }
+    });
+    root.querySelector('[data-tw-reset]')!.addEventListener('click', () => {
+      sw.ls.set('sw-tweaks', null);
+      sw.ls.set('sw-theme', null);
+      sw.apply({ ...sw.defaults });
+      sync();
+      note.textContent = 'Back to the locked-in values (src/tweaks.json).';
+    });
+    openBtn.addEventListener('click', () => setOpen(panel.hidden === true));
+    root.querySelector('[data-tw-close]')!.addEventListener('click', () => setOpen(false));
+    document.addEventListener('keydown', (e) => e.key === 'Escape' && !panel.hidden && setOpen(false));
+
+    sync();
+    if (sw.ls.get('sw-tweaks-open') === '1') setOpen(true);
+  }
+</script>
+
+<style>
+  /* Fixed chrome: deliberately ignores the case/tracking/size tweaks. */
+  .tw {
+    position: fixed;
+    right: 16px;
+    bottom: 16px;
+    z-index: 200;
+    font-family: var(--font-plex);
+    font-size: 11px;
+    line-height: 1.5;
+    text-transform: none;
+    letter-spacing: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+  }
+  .tw[hidden] {
+    display: none;
+  }
+  .tw-open {
+    background: var(--fg);
+    color: var(--bg);
+    padding: 4px 10px;
+    order: 2;
+  }
+  .tw-panel {
+    width: 300px;
+    max-height: calc(100dvh - 72px);
+    overflow-y: auto;
+    background: var(--bg);
+    color: var(--fg);
+    border: 1px solid var(--fg);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .tw-panel[hidden] {
+    display: none;
+  }
+  .tw-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--ln);
+  }
+  .tw-head strong {
+    font-weight: 500;
+  }
+  .tw-b {
+    padding: 2px 6px;
+  }
+  .tw-b:hover,
+  .tw-b:focus-visible {
+    background: var(--fg);
+    color: var(--bg);
+    outline: none;
+  }
+  .tw-presets {
+    display: flex;
+    gap: 4px;
+  }
+  .tw :global(.tw-row) {
+    display: grid;
+    grid-template-columns: 112px 1fr;
+    align-items: center;
+    gap: 8px;
+    min-height: 24px;
+  }
+  .tw :global(.tw-range) {
+    display: grid;
+    grid-template-columns: 1fr 36px;
+    gap: 6px;
+    align-items: center;
+  }
+  .tw :global(output) {
+    text-align: right;
+    color: var(--mu);
+  }
+  .tw :global(select),
+  .tw-json {
+    font: inherit;
+    color: var(--fg);
+    background: var(--bg);
+    border: 1px solid var(--ln);
+    padding: 2px 4px;
+  }
+  .tw :global(input[type='range']),
+  .tw :global(input[type='checkbox']) {
+    accent-color: var(--fg);
+    margin: 0;
+    justify-self: start;
+  }
+  .tw :global(input[type='range']) {
+    width: 100%;
+  }
+  .tw-json {
+    width: 100%;
+    resize: vertical;
+    margin-top: 6px;
+  }
+  .tw-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .tw-note {
+    color: var(--mu);
+  }
+</style>
