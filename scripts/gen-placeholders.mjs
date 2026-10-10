@@ -9,11 +9,7 @@ const root = path.resolve(import.meta.dirname, '..');
 
 /** @type {{file: string, w: number, h: number, hue: number}[]} */
 const specs = [
-  { file: 'src/content/works/iris/cover.jpg', w: 1600, h: 1000, hue: 280 },
-  { file: 'src/content/works/helical/cover.jpg', w: 1600, h: 1000, hue: 190 },
-  { file: 'src/content/works/a-moment-of-reflection/cover.jpg', w: 1600, h: 1000, hue: 160 },
-  { file: 'src/content/commissions/airspace-led-logo/cover.jpg', w: 1600, h: 1000, hue: 140 },
-  { file: 'src/content/settings/hero-poster.jpg', w: 2400, h: 1200, hue: 255 },
+  { file: 'src/content/commissions/airspace-edison/cover.jpg', w: 1600, h: 1000, hue: 140 },
 ];
 
 function svg(w, h, hue) {

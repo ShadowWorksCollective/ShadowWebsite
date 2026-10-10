@@ -96,11 +96,6 @@ const settings = defineCollection({
     heroPosterAlt: z.string().min(1, { error: 'Hero poster alt text is required.' }),
     heroVideoSrc: opt(z.string()), // optional self-hosted loop in public/ (mp4)
     heroVideoWebm: opt(z.string()), // optional webm source in public/
-    homeIntroHeading: opt(z.string()),
-    homeIntro: opt(z.string()), // blank-line separated paragraphs
-    worksIntro: opt(z.string()), // intro on the Installations (works) index
-    eventsIntro: opt(z.string()), // intro on the Event Lighting (events) index
-    commissionsIntro: opt(z.string()),
     contactEmail: opt(z.email()),
     contactText: opt(z.string()),
     location: opt(z.string()),

@@ -64,11 +64,3 @@ const KIND_LABELS = {
 export function kindLabel(kind: 'music' | 'exhibition' | 'both'): string {
   return KIND_LABELS[kind];
 }
-
-/** Split a multiline settings field into paragraphs on blank lines. */
-export function paragraphs(text?: string | null): string[] {
-  return (text ?? '')
-    .split(/\n\s*\n/)
-    .map((p) => p.trim())
-    .filter(Boolean);
-}

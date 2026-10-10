@@ -5,29 +5,12 @@ import WorkGrid from '../components/WorkGrid.astro';
 import EventList from '../components/EventList.astro';
 import { getSettings, getFeaturedWorks, getUpcomingEvents } from '../lib/queries';
 import { entryAsset } from '../lib/images';
-import { paragraphs } from '../lib/format';
 
 const settings = await getSettings();
 const s = settings.data;
 const heroPoster = entryAsset(settings, s.heroPoster);
 const featured = await getFeaturedWorks(6);
 const upcoming = await getUpcomingEvents(3);
-const intro = paragraphs(s.homeIntro);
-
-// The three strands of the practice, mirroring the old site's Portfolio section.
-const portfolio = [
-  {
-    href: '/events',
-    title: 'Event Lighting',
-    text: 'Bespoke immersive lighting installations for dance music events.',
-  },
-  {
-    href: '/works',
-    title: 'Installations',
-    text: 'Our installation works, from An Anti-Hectical Helical to proof-of-concept pieces in development.',
-  },
-  { href: '/commissions', title: 'Commissions', text: s.commissionsIntro ?? '' },
-];
 ---
 
 <BaseLayout description={s.heroTagline} image={heroPoster}>
@@ -40,56 +23,18 @@ const portfolio = [
     videoWebm={s.heroVideoWebm}
   />
 
-  {
-    intro.length > 0 && (
-      <section class="section container container--narrow">
-        {s.homeIntroHeading && <h2>{s.homeIntroHeading}</h2>}
-        <div class="intro">
-          {intro.map((p) => (
-            <p class="dim">
-              <em>{p}</em>
-            </p>
-          ))}
-        </div>
-      </section>
-    )
-  }
-
   <section class="section container">
     <div class="section-head">
-      <h2>Portfolio</h2>
-    </div>
-    <p class="dim portfolio-lead">
-      Past projects, from festival and event installations to custom commissions and
-      proof-of-concept pieces in development.
-    </p>
-    <ul class="portfolio">
-      {
-        portfolio.map((p) => (
-          <li>
-            <a href={p.href}>
-              <h3>{p.title}</h3>
-              <p class="dim">{p.text}</p>
-              <span class="more">Learn more →</span>
-            </a>
-          </li>
-        ))
-      }
-    </ul>
-  </section>
-
-  <section class="section container">
-    <div class="section-head">
-      <h2>Installations</h2>
-      <a href="/works">All installations →</a>
+      <h2>Featured works</h2>
+      <a href="/works">All works →</a>
     </div>
     <WorkGrid items={featured} base="works" emptyText="No featured works yet." />
   </section>
 
   <section class="section container">
     <div class="section-head">
-      <h2>Upcoming events</h2>
-      <a href="/events">Event lighting →</a>
+      <h2>Upcoming &amp; current events</h2>
+      <a href="/events">All events →</a>
     </div>
     <EventList
       items={upcoming}
@@ -100,48 +45,13 @@ const portfolio = [
   <section class="section container">
     <div class="cta-panel">
       <h2>Work with us</h2>
-      <p class="dim">Event lighting, installations, commissions: we'd love to hear about it.</p>
-      <a class="btn btn--primary" href="/contact">Contact us</a>
+      <p class="dim">Exhibitions, commissions, show lighting — we'd love to hear about it.</p>
+      <a class="btn btn--primary" href="/contact">Get in touch</a>
     </div>
   </section>
 </BaseLayout>
 
 <style>
-  .intro {
-    margin-top: 1rem;
-    display: grid;
-    gap: 0.75rem;
-    font-size: var(--step-1);
-  }
-  .portfolio-lead {
-    max-width: 60ch;
-  }
-  .portfolio {
-    list-style: none;
-    padding: 0;
-    margin: var(--gap) 0 0;
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-    gap: var(--gap);
-  }
-  .portfolio a {
-    display: flex;
-    flex-direction: column;
-    gap: 0.6rem;
-    height: 100%;
-    padding: 1.5rem;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--bg-elev);
-    text-decoration: none;
-  }
-  .portfolio a:hover {
-    border-color: var(--accent);
-  }
-  .portfolio .more {
-    margin-top: auto;
-    font-size: var(--step--1);
-  }
   .cta-panel {
     border: 1px solid var(--line);
     border-radius: var(--radius);

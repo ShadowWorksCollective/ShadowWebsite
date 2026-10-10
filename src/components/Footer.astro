@@ -5,8 +5,8 @@ const settings = (await getSettings()).data;
 const year = new Date().getFullYear();
 
 const links = [
-  { href: '/events', label: 'Event Lighting' },
-  { href: '/works', label: 'Installations' },
+  { href: '/works', label: 'Works' },
+  { href: '/events', label: 'Events' },
   { href: '/commissions', label: 'Commissions' },
   { href: '/about', label: 'About' },
   { href: '/contact', label: 'Contact' },
@@ -17,8 +17,7 @@ const links = [
   <div class="container footer-grid">
     <div class="stack">
       <p class="brand">ShadowWorks</p>
-      <p class="muted">Light, sound, form &amp; motion.</p>
-      {settings.location && <p class="muted">{settings.location}</p>}
+      <p class="muted">Audiovisual artist collective — light, motion, sound.</p>
     </div>
 
     <nav aria-label="Footer">
@@ -50,7 +49,7 @@ const links = [
   </div>
 
   <div class="container">
-    <p class="copyright muted">© {year} ShadowWorks</p>
+    <p class="copyright muted">© {year} ShadowWorks. All rights reserved.</p>
   </div>
 </footer>
 

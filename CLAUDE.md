@@ -45,7 +45,7 @@ same commit, or the build fails with `InvalidContentEntryFrontmatter`.
 Archive events ported from the old WordPress site often only have a year. Events carry a
 `datePrecision` (`day` | `month` | `year`): set `startDate` to the first day of the
 month/year and the precision accordingly; it displays as "2024" / "May 2025" and counts
-as current until the end of that period. Old site URLs are 301'd in `public/_redirects`.
+as current until the end of that period.
 
 ### Relationships (single source of truth)
 The works↔events link lives **only on the event** (`relevantWorks`). A work's "Where it's
@@ -83,6 +83,6 @@ been shown" list is **derived at build time** by reverse-filtering events
   daily — set the `CLOUDFLARE_DEPLOY_HOOK_URL` repo secret to enable it.
 
 ## TODO before launch
-- Replace placeholder images with real artwork (see `docs/live-site-media.md` for the
-  old site's media and where each file belongs); add a real hero video if wanted.
+- Real photos from the old site are in place (see `docs/live-site-media.md`). Still to do:
+  the Airspace Edison cover, more event photos, and a hero video if wanted.
 - Wire the contact form (Cloudflare Worker / Formspree) — currently mailto + socials.
