@@ -1,11 +1,32 @@
-heroHeadline: Light, in motion.
-heroTagline: ShadowWorks is an audiovisual artist collective making light-based artworks, live show lighting, and commissions.
+heroHeadline: Light, sound, form & motion
+heroTagline: We're fascinated by the interaction between light, sound, form and motion, subtle or overt, and how together they shape human experience, offering a route to the transcendent.
 heroPoster: hero-poster.jpg
-heroPosterAlt: A field of indigo light fading into darkness.
+heroPosterAlt: Pixel bars of light cutting through haze above a dark dancefloor.
 heroVideoSrc: ""
 heroVideoWebm: ""
-contactEmail: hello@shadowworks.studio
-contactText: For exhibitions, commissions, and show lighting enquiries, get in touch — we read everything.
+homeIntroHeading: Creating synesthetic experience
+homeIntro: |-
+  A dark room. A pulsing rhythm you feel in your chest. Bodies blur together as light and smoke soften the edges of the space.
+
+  Time and place dissolve, and the beat pulls you back into the present.
+worksIntro: Our sculptural exhibition works are made to be mindful and thought-provoking. They let us explore the medium more deeply than our event lighting, in places where stillness can be our canvas.
+eventsIntro: |-
+  Our modular approach to event lighting uses custom ultra-light 1.5m pixel bars to build a bespoke installation for every event. Each rig follows the geometry of the architecture, creating immersive synesthetic environments that enhance and transform the spaces they inhabit.
+
+  Our lighting performance system, together with our musical backgrounds, creates a deep synergy between music and light, riding the tension and release of the night until the lines between the senses blur.
+
+  We integrate video walls, projection, pixel strobes and other DMX fixtures for truly seamless immersion.
+
+  Our approach blurs the boundary between dancefloor and stage, bringing the crowd closer to the artists for a truly mesmerising dance experience.
+commissionsIntro: Our in-house designers develop and fabricate custom works to your brief, helping to realise your creative vision.
+contactEmail: shadowworks.light@gmail.com
+contactText: We'd love to work with you! Send your enquiry by email and we'll get back to you as soon as we can.
+location: Based between Bristol, Stroud and Falmouth, UK
+faq:
+  - question: What are your rates for event lighting?
+    answer: Our pricing isn't fixed. It depends on factors like location, rigging options and time constraints. Tell us about your idea and we'll come back with an initial quote. We aim to be affordable and are flexible with smaller crews.
+  - question: How can we book your installation pieces?
+    answer: Our installation pieces, Helical and Iris, are available for both short- and long-term events. Requirements vary from venue to venue, so get in touch with the details of your event.
 socials:
   - label: Instagram
     url: https://www.instagram.com/shadow.works_/

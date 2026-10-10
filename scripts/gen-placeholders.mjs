@@ -10,16 +10,9 @@ const root = path.resolve(import.meta.dirname, '..');
 /** @type {{file: string, w: number, h: number, hue: number}[]} */
 const specs = [
   { file: 'src/content/works/iris/cover.jpg', w: 1600, h: 1000, hue: 280 },
-  { file: 'src/content/works/iris/gallery-1.jpg', w: 1600, h: 1000, hue: 300 },
-  { file: 'src/content/works/iris/gallery-2.jpg', w: 1600, h: 1000, hue: 265 },
   { file: 'src/content/works/helical/cover.jpg', w: 1600, h: 1000, hue: 190 },
-  { file: 'src/content/works/moment-of-reflection/cover.jpg', w: 1600, h: 1000, hue: 160 },
-  { file: 'src/content/events/spectra-festival-2026/poster.jpg', w: 1200, h: 1500, hue: 320 },
-  { file: 'src/content/events/resonance-2026/poster.jpg', w: 1200, h: 1500, hue: 220 },
-  { file: 'src/content/events/lumen-exhibition-2025/poster.jpg', w: 1200, h: 1500, hue: 40 },
-  { file: 'src/content/commissions/aurora/cover.jpg', w: 1600, h: 1000, hue: 140 },
-  { file: 'src/content/commissions/aurora/gallery-1.jpg', w: 1600, h: 1000, hue: 120 },
-  { file: 'src/content/commissions/pulse/cover.jpg', w: 1600, h: 1000, hue: 0 },
+  { file: 'src/content/works/a-moment-of-reflection/cover.jpg', w: 1600, h: 1000, hue: 160 },
+  { file: 'src/content/commissions/airspace-led-logo/cover.jpg', w: 1600, h: 1000, hue: 140 },
   { file: 'src/content/settings/hero-poster.jpg', w: 2400, h: 1200, hue: 255 },
 ];
 

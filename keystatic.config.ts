@@ -125,6 +125,16 @@ export default config({
         title: fields.slug({ name: { label: 'Title' } }),
         startDate: fields.date({ label: 'Start date', validation: { isRequired: true } }),
         endDate: fields.date({ label: 'End date (optional, for multi-day runs)' }),
+        datePrecision: fields.select({
+          label: 'Date precision',
+          description: 'If only the month or year is known, set the start date to its first day and pick Month or Year.',
+          options: [
+            { label: 'Exact day', value: 'day' },
+            { label: 'Month only', value: 'month' },
+            { label: 'Year only', value: 'year' },
+          ],
+          defaultValue: 'day',
+        }),
         kind: fields.select({
           label: 'Kind',
           options: [
@@ -197,8 +207,29 @@ export default config({
           description: 'Optional. Path to a compressed loop placed in /public, e.g. /media/hero.mp4',
         }),
         heroVideoWebm: fields.text({ label: 'Hero video (webm) path', description: 'Optional.' }),
+        homeIntroHeading: fields.text({ label: 'Home intro heading' }),
+        homeIntro: fields.text({
+          label: 'Home intro text',
+          description: 'Separate paragraphs with a blank line.',
+          multiline: true,
+        }),
+        worksIntro: fields.text({ label: 'Installations page intro', multiline: true }),
+        eventsIntro: fields.text({
+          label: 'Event Lighting page intro',
+          description: 'Separate paragraphs with a blank line.',
+          multiline: true,
+        }),
+        commissionsIntro: fields.text({ label: 'Commissions page intro', multiline: true }),
         contactEmail: fields.text({ label: 'Contact email' }),
         contactText: fields.text({ label: 'Contact intro text', multiline: true }),
+        location: fields.text({ label: 'Location' }),
+        faq: fields.array(
+          fields.object({
+            question: fields.text({ label: 'Question' }),
+            answer: fields.text({ label: 'Answer', multiline: true }),
+          }),
+          { label: 'FAQ', itemLabel: (p) => p.fields.question.value }
+        ),
         socials: fields.array(
           fields.object({
             label: fields.text({ label: 'Label' }),

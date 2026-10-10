@@ -13,7 +13,7 @@ const { title, description, image, article = false } = Astro.props;
 const siteName = 'ShadowWorks';
 const fullTitle = title
   ? `${title} — ${siteName}`
-  : `${siteName} — Audiovisual artist collective`;
+  : `${siteName} — Light, sound, form & motion`;
 
 const canonical = new URL(Astro.url.pathname, Astro.site).href;
 const ogImage = image ? new URL(image.src, Astro.site).href : undefined;

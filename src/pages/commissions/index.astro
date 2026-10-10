@@ -1,19 +1,17 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import WorkGrid from '../../components/WorkGrid.astro';
-import { getAllCommissions } from '../../lib/queries';
+import { getAllCommissions, getSettings } from '../../lib/queries';
 
 const commissions = await getAllCommissions();
+const s = (await getSettings()).data;
 ---
 
-<BaseLayout
-  title="Commissions"
-  description="Bespoke light installations and systems developed for clients and venues."
->
+<BaseLayout title="Commissions" description={s.commissionsIntro}>
   <section class="section container">
     <p class="eyebrow">For clients &amp; venues</p>
     <h1>Commissions</h1>
-    <p class="lead dim">Bespoke installations and systems developed for other people and places.</p>
+    {s.commissionsIntro && <p class="lead dim">{s.commissionsIntro}</p>}
     <div class="grid-wrap">
       <WorkGrid items={commissions} base="commissions" emptyText="No commissions published yet." />
     </div>

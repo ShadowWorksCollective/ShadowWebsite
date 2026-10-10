@@ -1,16 +1,17 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import WorkGrid from '../../components/WorkGrid.astro';
-import { getAllWorks } from '../../lib/queries';
+import { getAllWorks, getSettings } from '../../lib/queries';
 
 const works = await getAllWorks();
+const s = (await getSettings()).data;
 ---
 
-<BaseLayout title="Works" description="Light-based artworks by the ShadowWorks collective.">
+<BaseLayout title="Installations" description={s.worksIntro}>
   <section class="section container">
-    <p class="eyebrow">Archive</p>
-    <h1>Works</h1>
-    <p class="lead dim">Our own pieces — light, motion, and sound.</p>
+    <p class="eyebrow">Sculptural exhibition works</p>
+    <h1>Installations</h1>
+    {s.worksIntro && <p class="lead dim">{s.worksIntro}</p>}
     <div class="grid-wrap">
       <WorkGrid items={works} base="works" emptyText="No works published yet." />
     </div>

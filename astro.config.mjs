@@ -10,8 +10,7 @@ const enableKeystatic = process.argv.includes('dev');
 
 // https://astro.build/config
 export default defineConfig({
-  // TODO: set this to the real production domain before launch (used for canonical/OG URLs).
-  site: 'https://shadowworks.studio',
+  site: 'https://intheshadow.works',
   output: 'static',
   image: {
     // Per-image control: components pass explicit `widths`/`sizes` (+ CSS object-fit

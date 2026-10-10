@@ -1,0 +1,11 @@
+# Old WordPress URLs (intheshadow.works) -> new routes.
+/event-lighting                          /events                       301
+/event-lighting/                         /events                       301
+/installations                           /works                        301
+/installations/                          /works                        301
+/installations/helical/                  /works/helical                301
+/installations/iris/                     /works/iris                   301
+/installations/a-moment-of-reflection/   /works/a-moment-of-reflection 301
+/helical/                                /works/helical                301
+/iris/                                   /works/iris                   301
+/a-moment-of-reflection/                 /works/a-moment-of-reflection 301

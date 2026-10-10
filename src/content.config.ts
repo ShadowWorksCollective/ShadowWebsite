@@ -52,6 +52,9 @@ const events = defineCollection({
     title: z.string(),
     startDate: z.coerce.date(),
     endDate: opt(z.coerce.date()), // multi-day runs: counts as "current" until endDate
+    // How precisely the date is known. Archive entries ported from the old site
+    // often only have a year; "year"/"month" display as "2024" / "May 2025".
+    datePrecision: z.enum(['day', 'month', 'year']).default('day'),
     kind: z.enum(['music', 'exhibition', 'both']).default('exhibition'),
     venue: z.string(),
     city: opt(z.string()),
@@ -93,8 +96,17 @@ const settings = defineCollection({
     heroPosterAlt: z.string().min(1, { error: 'Hero poster alt text is required.' }),
     heroVideoSrc: opt(z.string()), // optional self-hosted loop in public/ (mp4)
     heroVideoWebm: opt(z.string()), // optional webm source in public/
+    homeIntroHeading: opt(z.string()),
+    homeIntro: opt(z.string()), // blank-line separated paragraphs
+    worksIntro: opt(z.string()), // intro on the Installations (works) index
+    eventsIntro: opt(z.string()), // intro on the Event Lighting (events) index
+    commissionsIntro: opt(z.string()),
     contactEmail: opt(z.email()),
     contactText: opt(z.string()),
+    location: opt(z.string()),
+    faq: z
+      .array(z.object({ question: z.string(), answer: z.string() }))
+      .default([]),
     socials: z
       .array(z.object({ label: z.string(), url: z.url() }))
       .default([]),

@@ -41,6 +41,12 @@ same commit, or the build fails with `InvalidContentEntryFrontmatter`.
 - **Don't rename a work's title/slug after events link to it.** Relationship fields store
   the slug as plain text and won't auto-update; renaming silently breaks the link.
 
+### Event dates
+Archive events ported from the old WordPress site often only have a year. Events carry a
+`datePrecision` (`day` | `month` | `year`): set `startDate` to the first day of the
+month/year and the precision accordingly; it displays as "2024" / "May 2025" and counts
+as current until the end of that period. Old site URLs are 301'd in `public/_redirects`.
+
 ### Relationships (single source of truth)
 The works↔events link lives **only on the event** (`relevantWorks`). A work's "Where it's
 been shown" list is **derived at build time** by reverse-filtering events
@@ -77,6 +83,6 @@ been shown" list is **derived at build time** by reverse-filtering events
   daily — set the `CLOUDFLARE_DEPLOY_HOOK_URL` repo secret to enable it.
 
 ## TODO before launch
-- Set the real domain in `astro.config.mjs` (`site:`) for correct canonical/OG URLs.
-- Replace placeholder images with real artwork; add a real hero video if wanted.
+- Replace placeholder images with real artwork (see `docs/live-site-media.md` for the
+  old site's media and where each file belongs); add a real hero video if wanted.
 - Wire the contact form (Cloudflare Worker / Formspree) — currently mailto + socials.

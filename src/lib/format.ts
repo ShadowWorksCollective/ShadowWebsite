@@ -5,6 +5,39 @@ const YEAR = { year: 'numeric' } as const;
 const fmt = (d: Date, opts: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat('en-GB', opts).format(d);
 
+export type DatePrecision = 'day' | 'month' | 'year';
+
+/**
+ * The moment an event is over, for the upcoming/past split. Year- or
+ * month-precision dates last until the end of that year/month.
+ */
+export function eventEnd(start: Date, end?: Date | null, precision: DatePrecision = 'day'): Date {
+  const last = end ?? start;
+  if (precision === 'year') return new Date(Date.UTC(last.getUTCFullYear() + 1, 0, 1) - 1);
+  if (precision === 'month')
+    return new Date(Date.UTC(last.getUTCFullYear(), last.getUTCMonth() + 1, 1) - 1);
+  return last;
+}
+
+/** Like formatDateRange, but honours a month/year-only precision ("May 2025", "2024"). */
+export function formatEventDate(
+  start: Date,
+  end?: Date | null,
+  precision: DatePrecision = 'day',
+): string {
+  if (precision === 'year') {
+    const a = fmt(start, YEAR);
+    const b = end ? fmt(end, YEAR) : a;
+    return a === b ? a : `${a}–${b}`;
+  }
+  if (precision === 'month') {
+    const a = `${fmt(start, { month: 'long' })} ${fmt(start, YEAR)}`;
+    const b = end ? `${fmt(end, { month: 'long' })} ${fmt(end, YEAR)}` : a;
+    return a === b ? a : `${a} – ${b}`;
+  }
+  return formatDateRange(start, end);
+}
+
 /** "15 Aug 2026", "15–17 Aug 2026", "28 Jul – 3 Aug 2026", "28 Dec 2025 – 3 Jan 2026". */
 export function formatDateRange(start: Date, end?: Date | null): string {
   const startFull = `${fmt(start, DAY)} ${fmt(start, MONTH)} ${fmt(start, YEAR)}`;
@@ -30,4 +63,12 @@ const KIND_LABELS = {
 
 export function kindLabel(kind: 'music' | 'exhibition' | 'both'): string {
   return KIND_LABELS[kind];
+}
+
+/** Split a multiline settings field into paragraphs on blank lines. */
+export function paragraphs(text?: string | null): string[] {
+  return (text ?? '')
+    .split(/\n\s*\n/)
+    .map((p) => p.trim())
+    .filter(Boolean);
 }

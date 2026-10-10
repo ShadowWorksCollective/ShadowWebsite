@@ -2,7 +2,7 @@
 import { Picture } from 'astro:assets';
 import type { CollectionEntry } from 'astro:content';
 import { entryAsset } from '../lib/images';
-import { formatDateRange, kindLabel } from '../lib/format';
+import { eventEnd, formatEventDate, kindLabel } from '../lib/format';
 
 interface Props {
   entry: CollectionEntry<'events'>;
@@ -13,7 +13,7 @@ const href = `/events/${entry.id}`;
 const poster = data.poster ? entryAsset(entry, data.poster) : null;
 const now = Date.now();
 const startTime = data.startDate.getTime();
-const endTime = (data.endDate ?? data.startDate).getTime();
+const endTime = eventEnd(data.startDate, data.endDate, data.datePrecision).getTime();
 const status: 'past' | 'current' | 'upcoming' =
   endTime < now ? 'past' : startTime > now ? 'upcoming' : 'current';
 const isUpcoming = status !== 'past';
@@ -40,7 +40,7 @@ const location = [data.venue, data.city].filter(Boolean).join(', ');
   <div class="event-body">
     <p class="date">
       <time datetime={data.startDate.toISOString()}>
-        {formatDateRange(data.startDate, data.endDate)}
+        {formatEventDate(data.startDate, data.endDate, data.datePrecision)}
       </time>
       {status === 'current' && <span class="badge">On now</span>}
       {status === 'upcoming' && <span class="badge">Upcoming</span>}

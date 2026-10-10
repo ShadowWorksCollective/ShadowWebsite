@@ -1,17 +1,22 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import EventList from '../../components/EventList.astro';
-import { getUpcomingEvents, getPastEvents } from '../../lib/queries';
+import { getUpcomingEvents, getPastEvents, getSettings } from '../../lib/queries';
+import { paragraphs } from '../../lib/format';
 
 const upcoming = await getUpcomingEvents();
 const past = await getPastEvents();
+const intro = paragraphs((await getSettings()).data.eventsIntro);
 ---
 
-<BaseLayout title="Events" description="Live show lighting and exhibitions by ShadowWorks.">
+<BaseLayout
+  title="Event Lighting"
+  description="Bespoke immersive lighting installations for dance music events, and exhibitions of our work."
+>
   <section class="section container">
-    <p class="eyebrow">Calendar &amp; archive</p>
-    <h1>Events</h1>
-    <p class="lead dim">Lighting design for live music, and exhibitions of our work.</p>
+    <p class="eyebrow">Events &amp; archive</p>
+    <h1>Event Lighting</h1>
+    {intro.map((p) => <p class="lead dim">{p}</p>)}
 
     <div class="lists">
       <EventList
@@ -19,7 +24,7 @@ const past = await getPastEvents();
         heading="Upcoming &amp; current"
         emptyText="Nothing on the calendar right now — check back soon."
       />
-      <EventList items={past} heading="Past events" emptyText="No past events archived yet." />
+      <EventList items={past} heading="Previous events" emptyText="No past events archived yet." />
     </div>
   </section>
 </BaseLayout>

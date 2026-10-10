@@ -4,7 +4,7 @@ import { Image } from 'astro:assets';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import WorkGrid from '../../components/WorkGrid.astro';
 import { entryAsset } from '../../lib/images';
-import { formatDateRange, kindLabel } from '../../lib/format';
+import { formatEventDate, kindLabel } from '../../lib/format';
 
 export async function getStaticPaths() {
   const events = (await getCollection('events')).filter((e) =>
@@ -46,7 +46,7 @@ const location = [data.venue, data.city].filter(Boolean).join(', ');
       <header class="detail-head">
         <p class="eyebrow">{kindLabel(data.kind)}</p>
         <h1>{data.title}</h1>
-        <p class="when">{formatDateRange(data.startDate, data.endDate)}</p>
+        <p class="when">{formatEventDate(data.startDate, data.endDate, data.datePrecision)}</p>
         <p class="where dim">{location}</p>
         <p class="lead dim">{data.shortDescription}</p>
         {
@@ -66,7 +66,7 @@ const location = [data.venue, data.city].filter(Boolean).join(', ');
     {
       works.length > 0 && (
         <section class="section related">
-          <h2>Works shown</h2>
+          <h2>Installations shown</h2>
           <WorkGrid items={works} base="works" />
         </section>
       )

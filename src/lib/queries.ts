@@ -1,4 +1,5 @@
 import { getCollection, type CollectionEntry } from 'astro:content';
+import { eventEnd } from './format';
 
 /**
  * The data layer. ALL filtering/sorting lives here so the presentation
@@ -16,7 +17,7 @@ type Event = CollectionEntry<'events'>;
 type Commission = CollectionEntry<'commissions'>;
 
 const eventEndTime = (e: Event): number =>
-  (e.data.endDate ?? e.data.startDate).getTime();
+  eventEnd(e.data.startDate, e.data.endDate, e.data.datePrecision).getTime();
 
 const byFeaturedOrder = (a: Work | Commission, b: Work | Commission): number =>
   (a.data.order ?? Infinity) - (b.data.order ?? Infinity) ||
