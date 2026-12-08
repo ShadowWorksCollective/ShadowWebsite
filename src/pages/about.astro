@@ -286,7 +286,9 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
         if (i > 1) img.loading = 'lazy';
         return img;
       });
-      (imgs[0].decode?.() ?? Promise.resolve()).catch(() => {}).finally(() => {
+      const fadeOut = new Promise((r) => setTimeout(r, reduce.matches ? 0 : 280));
+      const ready = (imgs[0].decode?.() ?? Promise.resolve()).catch(() => {});
+      Promise.all([fadeOut, ready]).then(() => {
         if (cur !== e) return;
         stack.replaceChildren(...imgs);
         vLink.href = entry.href;
@@ -374,7 +376,8 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
     --pane-top: calc(var(--hdr, 0px) + 16px);
     --pane-h: calc(100dvh - var(--hdr, 0px) - 32px);
     display: grid;
-    grid-template-columns: clamp(320px, 32vw, 620px) minmax(0, 1fr) minmax(200px, 260px);
+    /* Text takes the spare width; the photo column stays modest. */
+    grid-template-columns: minmax(320px, 1fr) clamp(260px, 26vw, 460px) minmax(200px, 260px);
     gap: 56px;
     align-items: start;
   }
@@ -397,8 +400,6 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
     overscroll-behavior: contain;
     scrollbar-width: thin;
     scrollbar-color: var(--ln) transparent;
-    /* Soft fade at the bottom edge hints there is more to scroll. */
-    mask-image: linear-gradient(to bottom, #000 calc(100% - 48px), transparent);
   }
 
   /* Long-form copy: site mono, normal case, generous leading. */
@@ -474,13 +475,29 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
   /* ---- Middle: photo pane ---- */
   .viewer {
     scrollbar-width: none;
-    transition: opacity 0.25s;
   }
   .viewer::-webkit-scrollbar {
     display: none;
   }
-  .viewer.swap {
-    opacity: 0.3;
+  /* Change of entry: the old photos fade/drift out, the new ones ease in. */
+  .v-cap,
+  .v-stack {
+    transition:
+      opacity 0.45s ease,
+      transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .viewer.swap .v-cap,
+  .viewer.swap .v-stack {
+    opacity: 0;
+    transform: translateY(10px);
+    transition-duration: 0.28s;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .v-cap,
+    .v-stack {
+      transition: none;
+      transform: none;
+    }
   }
   .v-cap {
     position: sticky;
@@ -655,7 +672,6 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
       position: static;
       height: auto;
       overflow: visible;
-      mask-image: none;
     }
     .viewer {
       display: none;
