@@ -11,6 +11,7 @@
     "preview": "astro preview",
     "deploy": "astro build && wrangler deploy",
     "preview:cf": "astro build && wrangler dev",
+    "deploy:preview": "astro build && wrangler deploy --env preview",
     "astro": "astro"
   },
   "dependencies": {

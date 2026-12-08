@@ -3,9 +3,10 @@
 
 interface Env {
   ASSETS: { fetch(req: Request): Promise<Response> };
-  EMAIL: { send(msg: Record<string, unknown>): Promise<{ messageId: string }> };
+  EMAIL?: { send(msg: Record<string, unknown>): Promise<{ messageId: string }> };
   CONTACT_TO: string;
   CONTACT_FROM: string;
+  NOINDEX?: string; // set on the preview copy
 }
 
 const json = (body: unknown, status = 200) =>
@@ -39,6 +40,9 @@ async function contact(req: Request, env: Env): Promise<Response> {
     return json({ ok: false, error: 'Please fill in your name, a valid email and a message.' }, 400);
   }
 
+  // The preview copy has no email binding: the form falls back to "please email us".
+  if (!env.EMAIL) return json({ ok: false, error: 'Email is not set up here' }, 503);
+
   try {
     await env.EMAIL.send({
       to: env.CONTACT_TO,
@@ -61,6 +65,10 @@ export default {
       if (req.method !== 'POST') return json({ ok: false, error: 'Method not allowed' }, 405);
       return contact(req, env);
     }
-    return env.ASSETS.fetch(req);
+    const res = await env.ASSETS.fetch(req);
+    if (!env.NOINDEX) return res;
+    const out = new Response(res.body, res);
+    out.headers.set('X-Robots-Tag', 'noindex, nofollow');
+    return out;
   },
 };

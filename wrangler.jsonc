@@ -22,5 +22,22 @@
   "routes": [
     { "pattern": "intheshadow.works", "custom_domain": true },
     { "pattern": "www.intheshadow.works", "custom_domain": true }
-  ]
+  ],
+  "env": {
+    // Team test copy: npm run deploy:preview
+    // -> https://shadowworks-preview.<your-subdomain>.workers.dev
+    // No custom domain and no email (the form shows its "please email us" fallback),
+    // and every response says noindex so search engines keep it out.
+    "preview": {
+      "name": "shadowworks-preview",
+      "workers_dev": true,
+      "assets": {
+        "directory": "./dist",
+        "binding": "ASSETS",
+        "not_found_handling": "404-page",
+        "run_worker_first": true
+      },
+      "vars": { "NOINDEX": "1", "CONTACT_TO": "", "CONTACT_FROM": "" }
+    }
+  }
 }
