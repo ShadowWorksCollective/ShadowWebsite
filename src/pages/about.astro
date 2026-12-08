@@ -1,8 +1,9 @@
 ---
 import { render } from 'astro:content';
-import { Image } from 'astro:assets';
+import { Image, getImage } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
-import { getAbout, getAllEvents, getIndexRows, getSettings, type IndexKind, type IndexRow } from '../lib/queries';
+import { getAbout, getAllEvents, getIndexRows, getSettings, type IndexKind } from '../lib/queries';
 import { entryAsset } from '../lib/images';
 
 const about = await getAbout();
@@ -18,88 +19,72 @@ const NOUN: Record<IndexKind, [string, string]> = {
   event: ['event', 'events'],
   commission: ['commission', 'commissions'],
 };
+const paras = (s: string) => s.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+const num = (i: number) => String(i + 1).padStart(2, '0');
 
-// Archive photos: featured first, then the rest; never reuse one.
-const all = (await getIndexRows()).filter((r) => r.image);
-const ranked = [...all].sort((a, b) => Number(b.featured) - Number(a.featured));
-const used = new Set<string>();
-const take = (rows: IndexRow[], n: number): IndexRow[] => {
-  const out: IndexRow[] = [];
-  for (const r of rows) {
-    if (out.length >= n) break;
-    if (used.has(r.href)) continue;
-    used.add(r.href);
-    out.push(r);
-  }
-  return out;
-};
-
-// Practices first so each column gets a picture from its own part of the archive.
-const practices = await Promise.all(
-  (data?.practices ?? []).map(async (p) => {
-    const rows = await getIndexRows(p.kind);
-    return { ...p, rows, href: HREF[p.kind], noun: NOUN[p.kind][rows.length === 1 ? 0 : 1] };
-  }),
-);
-// Reserve nothing yet: choose essay + quote photos first, then practice covers from what remains.
-const essay = take(ranked, 5);
-const [quotePhoto] = take(ranked, 1);
-const covers = practices.map((p) => {
-  const pool = p.rows.filter((r) => r.image).sort((a, b) => Number(b.featured) - Number(a.featured));
-  return take(pool, 1)[0] ?? pool[0];
+const rows = await getIndexRows();
+const practices = (data?.practices ?? []).map((p) => {
+  const count = rows.filter((r) => r.kind === p.kind).length;
+  return { ...p, count, href: HREF[p.kind], noun: NOUN[p.kind][count === 1 ? 0 : 1], paras: paras(p.text) };
 });
 
+// Hover previews: a small optimised image per linked name.
+const peekCache = new Map<ImageMetadata, string>();
+const peek = async (img?: ImageMetadata) => {
+  if (!img) return undefined;
+  if (!peekCache.has(img)) peekCache.set(img, (await getImage({ src: img, width: 480, format: 'webp' })).src);
+  return peekCache.get(img);
+};
+
 // Timeline: every entry grouped by year, newest year first.
-const timelineRows = await getIndexRows();
-const byYear = new Map<number, typeof timelineRows>();
-for (const r of timelineRows) byYear.set(r.year, [...(byYear.get(r.year) ?? []), r]);
+type Link = { label: string; href: string; peek?: string };
+const byYear = new Map<number, Link[]>();
+for (const r of rows) {
+  byYear.set(r.year, [...(byYear.get(r.year) ?? []), { label: r.title, href: r.href, peek: await peek(r.image) }]);
+}
 const timeline = [...byYear.entries()].sort((a, b) => b[0] - a[0]);
 
-// Worked with: unique venues and artists/crews from events, each linked to the first event naming them.
+// Worked with: unique venues and artists/crews from events. Each links to the newest
+// event naming them, preferring one with a photo so the hover preview has something to show.
 const events = await getAllEvents();
-const venues = new Map<string, string>();
-const artists = new Map<string, string>();
+const pick = new Map<string, { kind: 'venue' | 'artist'; event: (typeof events)[number] }>();
 for (const e of events) {
-  const href = `/events/${e.id}`;
-  const v = e.data.venue?.trim();
-  if (v && !venues.has(v)) venues.set(v, href);
-  for (const a of e.data.artists) {
-    const n = a.trim();
-    if (n && !artists.has(n)) artists.set(n, href);
+  const names: [string, 'venue' | 'artist'][] = [
+    [e.data.venue?.trim(), 'venue'],
+    ...e.data.artists.map((a) => [a.trim(), 'artist'] as [string, 'artist']),
+  ].filter(([n]) => !!n) as [string, 'venue' | 'artist'][];
+  for (const [n, kind] of names) {
+    const key = `${kind}:${n}`;
+    const cur = pick.get(key);
+    if (!cur || (!cur.event.data.poster && e.data.poster)) pick.set(key, { kind, event: e });
   }
 }
-const byName = (a: [string, string], b: [string, string]) => a[0].localeCompare(b[0]);
-const venueList = [...venues.entries()].sort(byName);
-const artistList = [...artists.entries()].sort(byName);
+const listOf = async (kind: 'venue' | 'artist'): Promise<Link[]> => {
+  const out: Link[] = [];
+  for (const [key, v] of pick) {
+    if (v.kind !== kind) continue;
+    const img = v.event.data.poster ? entryAsset(v.event, v.event.data.poster) : undefined;
+    out.push({ label: key.slice(kind.length + 1), href: `/events/${v.event.id}`, peek: await peek(img) });
+  }
+  return out.sort((a, b) => a.label.localeCompare(b.label));
+};
+const venueList = await listOf('venue');
+const artistList = await listOf('artist');
 
-
-const firstPara = (s: string) => s.split(/\n\s*\n/).map((p) => p.trim()).find(Boolean) ?? '';
-const num = (i: number) => String(i + 1).padStart(2, '0');
+// One featured photo behind the quote.
+const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event') ?? rows.find((r) => r.image);
 ---
 
 <BaseLayout title={title} description={data?.intro} image={image}>
   <h1 class="visually-hidden">{title}</h1>
 
-  {
-    image && (
-      <section class="opener" aria-label="Introduction">
-        <div class="opener-frame">
-          <Image src={image} alt={data?.imageAlt ?? ''} widths={[800, 1400, 2000, 2600]} sizes="100vw" loading="eager" />
-        </div>
-        {data?.intro && (
-          <p class="opener-text">{data.intro}</p>
-        )}
-        {data?.imageCaption && <p class="opener-cap mu">{data.imageCaption}</p>}
-      </section>
-    )
-  }
-  {!image && data?.intro && <p class="opener-text static">{data.intro}</p>}
+  {data?.intro && <p class="opener-text">{data.intro}</p>}
 
   <section class="essay">
     <div class="essay-text">
       {
         Content && (
-          <div class="who">
+          <div class="blk">
             <h2 class="label">Who we are</h2>
             <div class="prose"><Content /></div>
           </div>
@@ -107,7 +92,7 @@ const num = (i: number) => String(i + 1).padStart(2, '0');
       }
       {
         data && data.pillars.length > 0 && (
-          <div class="pillars">
+          <div class="blk pillars">
             <h2 class="label">Approach</h2>
             <ol>
               {data.pillars.map((p, i) => (
@@ -120,25 +105,74 @@ const num = (i: number) => String(i + 1).padStart(2, '0');
           </div>
         )
       }
-    </div>
-    <div class="essay-pics">
       {
-        essay.map((r, i) => (
-          <figure>
-            <a href={r.href} class="pic" aria-label={r.title}>
-              <Image
-                src={r.image!}
-                alt={r.imageAlt}
-                widths={[480, 800, 1200]}
-                sizes="(min-width: 860px) 760px, 100vw"
-                loading={i < 1 ? 'eager' : 'lazy'}
-              />
-            </a>
-            <figcaption>
-              <a href={r.href} class="hl">{r.title} – {r.year}</a>
-            </figcaption>
-          </figure>
-        ))
+        practices.length > 0 && (
+          <div class="blk do">
+            <h2 class="label">What we do</h2>
+            {practices.map((p) => (
+              <article>
+                <h3><a href={p.href} class="hl">{p.title}</a></h3>
+                {p.paras.map((t) => <p class="mu">{t}</p>)}
+                <a href={p.href} class="hl more">See all {p.count} {p.noun} →</a>
+              </article>
+            ))}
+          </div>
+        )
+      }
+    </div>
+
+    <div class="essay-side">
+      {
+        timeline.length > 0 && (
+          <section class="blk">
+            <h2 class="label">Timeline</h2>
+            <div class="years">
+              {timeline.map(([year, links]) => (
+                <div class="year">
+                  <div class="y">
+                    <span class="yn">{year}</span>
+                    <span class="mu yc">{links.length}</span>
+                  </div>
+                  <p class="ents">
+                    {links.map((l, i) => (
+                      <>
+                        <a href={l.href} class="hl" data-peek={l.peek}>{l.label}</a>
+                        {i < links.length - 1 && <span class="mu"> · </span>}
+                      </>
+                    ))}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </section>
+        )
+      }
+
+      {
+        venueList.length + artistList.length > 0 && (
+          <section class="blk">
+            <h2 class="label">Worked with</h2>
+            <div class="lists">
+              {[
+                ['Venues', venueList],
+                ['Artists + crews', artistList],
+              ].map(([label, list]) =>
+                (list as Link[]).length > 0 && (
+                  <div>
+                    <h3 class="label mu">
+                      {label} <span>({(list as Link[]).length})</span>
+                    </h3>
+                    <ul>
+                      {(list as Link[]).map((l) => (
+                        <li><a href={l.href} class="hl" data-peek={l.peek}>{l.label}</a></li>
+                      ))}
+                    </ul>
+                  </div>
+                ),
+              )}
+            </div>
+          </section>
+        )
       }
     </div>
   </section>
@@ -157,142 +191,57 @@ const num = (i: number) => String(i + 1).padStart(2, '0');
     )
   }
 
-  {
-    practices.length > 0 && (
-      <section class="do">
-        <h2 class="label">What we do</h2>
-        <div class="do-grid">
-          {practices.map((p, i) => (
-            <article class="do-col">
-              <a href={p.href} class="do-pic" tabindex="-1" aria-hidden="true">
-                {covers[i]?.image && (
-                  <Image
-                    src={covers[i]!.image!}
-                    alt=""
-                    widths={[400, 700, 1000]}
-                    sizes="(min-width: 860px) 33vw, 100vw"
-                    loading="lazy"
-                  />
-                )}
-              </a>
-              <h3><a href={p.href} class="hl">{p.title}</a></h3>
-              <p class="do-sum mu">{firstPara(p.text)}</p>
-              <a href={p.href} class="hl more">see all {p.rows.length} {p.noun} →</a>
-            </article>
-          ))}
-        </div>
-      </section>
-    )
-  }
-
-  {
-    timeline.length > 0 && (
-      <section class="chapter">
-        <h2 class="label">Timeline</h2>
-        <div class="years">
-          {timeline.map(([year, rows]) => (
-            <div class="year">
-              <div class="y">
-                <span class="yn">{year}</span>
-                <span class="mu yc">{rows.length}</span>
-              </div>
-              <p class="ents">
-                {rows.map((r, i) => (
-                  <>
-                    <a href={r.href} class="hl">{r.title}</a>
-                    {i < rows.length - 1 && <span class="mu"> · </span>}
-                  </>
-                ))}
-              </p>
-            </div>
-          ))}
-        </div>
-      </section>
-    )
-  }
-
-  {
-    venueList.length + artistList.length > 0 && (
-      <section class="chapter">
-        <h2 class="label">Worked with</h2>
-        <div class="lists">
-          {venueList.length > 0 && (
-            <div>
-              <h3 class="label">venues <span>({venueList.length})</span></h3>
-              <ul>
-                {venueList.map(([name, href]) => <li><a href={href} class="hl">{name}</a></li>)}
-              </ul>
-            </div>
-          )}
-          {artistList.length > 0 && (
-            <div>
-              <h3 class="label">artists + crews <span>({artistList.length})</span></h3>
-              <ul>
-                {artistList.map(([name, href]) => <li><a href={href} class="hl">{name}</a></li>)}
-              </ul>
-            </div>
-          )}
-        </div>
-      </section>
-    )
-  }
-
   <section class="cta">
     <a href="/contact" class="cta-link">Work with us →</a>
     {settings.contactEmail && <a href={`mailto:${settings.contactEmail}`} class="hl mu">{settings.contactEmail}</a>}
   </section>
+
+  <div class="peek" aria-hidden="true"><img alt="" /></div>
 </BaseLayout>
 
+<script>
+  // Hovering a name in the timeline / worked-with lists shows its photo by the cursor.
+  const box = document.querySelector<HTMLElement>('.peek');
+  const img = box?.querySelector('img');
+  if (box && img && matchMedia('(hover: hover)').matches) {
+    let on: HTMLElement | null = null;
+    const move = (e: PointerEvent) => {
+      const w = box.offsetWidth || 260;
+      const h = box.offsetHeight || 180;
+      const x = e.clientX + 18 + w > innerWidth ? e.clientX - w - 18 : e.clientX + 18;
+      const y = Math.min(Math.max(8, e.clientY - h / 2), innerHeight - h - 8);
+      box.style.transform = `translate(${x}px, ${y}px)`;
+    };
+    document.addEventListener('pointerover', (e) => {
+      const a = (e.target as HTMLElement).closest<HTMLElement>('[data-peek]');
+      if (a === on) return;
+      on = a;
+      if (a) {
+        img.src = a.dataset.peek!;
+        box.classList.add('on');
+        move(e);
+      } else box.classList.remove('on');
+    });
+    document.addEventListener('pointermove', (e) => on && move(e));
+  }
+</script>
+
 <style>
-  /* ---- Opener: full-bleed photo, inverted statement box ---- */
-  .opener {
-    position: relative;
-    margin: -24px calc(-1 * var(--gutter)) 0;
-    display: flex;
-    flex-direction: column;
-  }
-  .opener-frame {
-    aspect-ratio: 16 / 8;
-    max-height: 82vh;
-    overflow: hidden;
-    background: var(--ph);
-  }
-  .opener-frame :global(img) {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-  }
   .opener-text {
-    position: absolute;
-    left: var(--gutter);
-    bottom: var(--gutter);
-    max-width: min(30ch, calc(100% - 2 * var(--gutter)));
     margin: 0;
-    padding: 14px 18px 16px;
-    background: var(--bg);
-    color: var(--fg);
+    max-width: 26ch;
     font-size: calc(var(--intro) * 1.1);
     font-weight: var(--intro-w);
     line-height: 1.2;
     letter-spacing: -0.015em;
     text-wrap: balance;
   }
-  .opener-text.static {
-    position: static;
-    padding: 0;
-    max-width: 26ch;
-  }
-  .opener-cap {
-    margin: 8px var(--gutter) 0;
-    font-size: 11px;
-  }
 
-  /* ---- Essay: sticky text + stacked photos ---- */
+  /* ---- Two columns: sticky text left, archive overview right ---- */
   .essay {
     display: grid;
-    grid-template-columns: minmax(320px, 400px) minmax(0, 1fr);
-    gap: 40px;
+    grid-template-columns: minmax(380px, 520px) minmax(0, 1fr);
+    gap: 56px;
     align-items: start;
   }
   .essay-text {
@@ -302,19 +251,24 @@ const num = (i: number) => String(i + 1).padStart(2, '0');
     overflow-y: auto;
     display: flex;
     flex-direction: column;
-    gap: 32px;
+    gap: 36px;
     scrollbar-width: thin;
-    padding-right: 4px;
+    padding-right: 6px;
   }
-  .who,
-  .pillars {
+  .essay-side {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 48px;
+    min-width: 0;
+  }
+  .blk {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
     border-top: 1px solid var(--fg);
     padding-top: 12px;
   }
-  .who .prose {
+  .prose {
     font-size: 14px;
     line-height: 1.65;
   }
@@ -326,53 +280,112 @@ const num = (i: number) => String(i + 1).padStart(2, '0');
     flex-direction: column;
     gap: 18px;
   }
-  .pillars li {
+  .pillars li,
+  .do article {
     display: flex;
     flex-direction: column;
     gap: 6px;
+    align-items: flex-start;
   }
-  .pillars h3 {
+  .pillars h3,
+  .do h3 {
     font-size: 15px;
     font-weight: var(--intro-w);
     line-height: 1.2;
   }
-  .pillars p {
+  .pillars p,
+  .do p {
     font-size: 13px;
-    line-height: 1.6;
+    line-height: 1.65;
     margin: 0;
     text-transform: none;
     letter-spacing: 0;
   }
-  .essay-pics {
+  .do {
+    gap: 26px;
+  }
+  .do h2 {
+    margin-bottom: -12px;
+  }
+  .do .more {
+    font-size: 12px;
+    margin-top: 2px;
+  }
+
+  /* ---- Timeline + worked with ---- */
+  .years {
     display: flex;
     flex-direction: column;
-    gap: 40px;
-    min-width: 0;
   }
-  .essay-pics figure {
-    margin: 0;
+  .year {
+    display: grid;
+    grid-template-columns: 110px minmax(0, 1fr);
+    gap: 12px 28px;
+    padding: 14px 0;
+    border-top: 1px solid var(--ln);
+    align-items: baseline;
+  }
+  .year:first-child {
+    border-top: 0;
+    padding-top: 0;
+  }
+  .y {
     display: flex;
-    flex-direction: column;
-    gap: 8px;
+    align-items: baseline;
+    gap: 10px;
   }
-  .pic {
-    display: block;
-    background: var(--ph);
-    overflow: hidden;
+  .yn {
+    font-size: max(20px, calc(var(--intro) * 0.8));
+    font-weight: var(--intro-w);
+    letter-spacing: -0.02em;
+    line-height: 1;
   }
-  .essay-pics figure {
-    align-items: flex-start;
-  }
-  /* Photos are capped in height so portrait shots stay modest. */
-  .pic :global(img) {
-    display: block;
-    width: auto;
-    max-width: 100%;
-    height: auto;
-    max-height: min(62vh, 560px);
-  }
-  .essay-pics figcaption {
+  .yc {
     font-size: 11px;
+  }
+  .ents {
+    font-size: 13px;
+    line-height: 1.9;
+  }
+  .lists {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 32px 48px;
+  }
+  .lists ul {
+    list-style: none;
+    padding: 0;
+    margin-top: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 13px;
+  }
+  .lists li {
+    align-self: flex-start;
+  }
+
+  /* Hover preview that follows the cursor. */
+  .peek {
+    position: fixed;
+    left: 0;
+    top: 0;
+    z-index: 50;
+    width: 260px;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.15s;
+    background: var(--ph);
+  }
+  .peek.on {
+    opacity: 1;
+  }
+  .peek img {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: 320px;
+    object-fit: cover;
   }
 
   /* ---- Quote band over a darkened photo (always white text) ---- */
@@ -425,94 +438,6 @@ const num = (i: number) => String(i + 1).padStart(2, '0');
     color: #fff;
   }
 
-  /* ---- What we do ---- */
-  .do {
-    display: flex;
-    flex-direction: column;
-    gap: 20px;
-    border-top: 1px solid var(--fg);
-    padding-top: 12px;
-  }
-  .do-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 32px;
-  }
-  .do-col {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    align-items: flex-start;
-  }
-  .do-pic {
-    display: block;
-    width: 100%;
-    aspect-ratio: 4 / 3;
-    overflow: hidden;
-    background: var(--ph);
-  }
-  .do-pic :global(img) {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-    transition: transform 0.6s;
-  }
-  .do-pic:hover :global(img) {
-    transform: scale(1.03);
-  }
-  .do-col h3 {
-    font-size: max(18px, calc(var(--intro) * 0.6));
-    font-weight: var(--intro-w);
-    line-height: 1.15;
-    letter-spacing: -0.01em;
-  }
-  .do-sum {
-    margin: 0;
-    font-size: 13px;
-    line-height: 1.6;
-    text-transform: none;
-    letter-spacing: 0;
-    display: -webkit-box;
-    -webkit-line-clamp: 3;
-    line-clamp: 3;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
-
-  /* ---- Timeline + worked with ---- */
-  .chapter {
-    display: flex;
-    flex-direction: column;
-    gap: 24px;
-    border-top: 1px solid var(--fg);
-    padding-top: 14px;
-  }
-  .years { display: flex; flex-direction: column; }
-  .year {
-    display: grid;
-    grid-template-columns: 160px minmax(0, 1fr);
-    gap: 12px 32px;
-    padding: 14px 0;
-    border-top: 1px solid var(--ln);
-    align-items: baseline;
-  }
-  .year:first-child { border-top: 0; padding-top: 0; }
-  .y { display: flex; align-items: baseline; gap: 10px; }
-  .yn {
-    font-size: max(20px, calc(var(--intro) * 0.8));
-    font-weight: var(--intro-w);
-    letter-spacing: -0.02em;
-    line-height: 1;
-  }
-  .yc { font-size: 11px; }
-  .ents { font-size: 13px; line-height: 1.9; }
-
-  .lists { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 48px; }
-  .lists ul { list-style: none; padding: 0; margin-top: 12px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
-  .lists h3 span { font-size: inherit; }
-
-
   /* ---- CTA ---- */
   .cta {
     display: flex;
@@ -539,42 +464,27 @@ const num = (i: number) => String(i + 1).padStart(2, '0');
   }
 
   @media (max-width: 860px) {
-    .opener {
-      margin-top: -24px;
-    }
-    .opener-frame {
-      aspect-ratio: 4 / 5;
-      max-height: none;
-    }
     .opener-text {
       font-size: min(calc(var(--intro) * 1.1), 22px);
-      padding: 12px 14px 14px;
     }
     .essay {
       grid-template-columns: minmax(0, 1fr);
-      gap: 32px;
+      gap: 40px;
     }
     .essay-text {
       position: static;
       max-height: none;
       overflow: visible;
     }
+    .year {
+      grid-template-columns: 1fr;
+      gap: 6px;
+    }
+    .lists {
+      grid-template-columns: 1fr;
+    }
     .band {
       min-height: 40vh;
-    }
-    .do-grid {
-      grid-template-columns: minmax(0, 1fr);
-      gap: 40px;
-    }
-    .do-pic {
-      aspect-ratio: 4 / 3;
-    }
-    .lists { grid-template-columns: 1fr; }
-    .year { grid-template-columns: 1fr; gap: 6px; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .do-pic :global(img) {
-      transition: none;
     }
   }
 </style>
