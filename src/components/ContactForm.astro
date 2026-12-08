@@ -133,7 +133,6 @@ const num = (i: number) => String(i + 1).padStart(2, '0');
 
 <style>
   .cf {
-    --field-bg: color-mix(in srgb, var(--fg) 7%, var(--bg));
     --field-line: var(--fg);
     display: flex;
     flex-direction: column;
@@ -202,10 +201,13 @@ const num = (i: number) => String(i + 1).padStart(2, '0');
   }
   .topic-box {
     display: block;
-    transition: background-color 0.15s, color 0.15s;
+    transition: background-color 0.15s, color 0.15s, box-shadow 0.15s;
+  }
+  .topic-box {
+    box-shadow: inset 0 0 0 1px var(--fg);
   }
   .topic:hover .topic-box {
-    background: var(--field-bg);
+    box-shadow: inset 0 0 0 2px var(--fg);
   }
   .topic input:checked + .topic-box {
     background: var(--fg);
@@ -225,7 +227,6 @@ const num = (i: number) => String(i + 1).padStart(2, '0');
   .cf--chips .topic-box {
     font-size: var(--c-body);
     padding: 0.45em 0.8em;
-    background: var(--field-bg);
   }
 
   /* rows */
@@ -241,7 +242,6 @@ const num = (i: number) => String(i + 1).padStart(2, '0');
     align-content: start;
     height: 100%;
     padding: 18px 20px 20px;
-    background: var(--field-bg);
   }
   .topic-n {
     font-size: var(--c-small);
