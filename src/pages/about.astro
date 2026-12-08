@@ -303,7 +303,7 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
     let last = performance.now();
     let swapping = false; // true while a crossfade is in flight
 
-    const show = (e: number, auto = false) => {
+    const show = (e: number, auto = false, instant = false) => {
       const entry = entries[e];
       if (!entry || !entry.imgs.length || e === cur) return;
       cur = e;
@@ -322,8 +322,8 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
       // Load the new photo first (capped, so a slow one can't stall a hover), then
       // do a quick dip: the old photos only fade most of the way before the swap.
       const ready = (imgs[0].decode?.() ?? Promise.resolve()).catch(() => {});
-      const capped = Promise.race([ready, new Promise((r) => setTimeout(r, 350))]);
-      const wait = (ms: number) => new Promise((r) => setTimeout(r, reduce.matches ? 0 : ms));
+      const capped = instant ? Promise.resolve() : Promise.race([ready, new Promise((r) => setTimeout(r, 350))]);
+      const wait = (ms: number) => new Promise((r) => setTimeout(r, reduce.matches || instant ? 0 : ms));
       capped.then(() => {
         if (cur !== e) return;
         viewer.classList.add('swap');
@@ -420,6 +420,51 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
       requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
+
+    // Coming back (Back button) from an entry: put everything where it was —
+    // the entry being shown, how far through its photos, the lists' scroll and
+    // the page scroll. Saved on leaving; only used for back/forward visits.
+    const KEY = 'sw-about-state';
+    addEventListener('pagehide', () => {
+      try {
+        sessionStorage.setItem(
+          KEY,
+          JSON.stringify({ e: cur, pos: getPos(), side: side.scrollTop, y: scrollY, strip: strip.matches }),
+        );
+      } catch {}
+    });
+    const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+    let saved: { e: number; pos: number; side: number; y: number; strip: boolean } | null = null;
+    try {
+      saved = JSON.parse(sessionStorage.getItem(KEY) || 'null');
+    } catch {}
+    if (saved && nav?.type === 'back_forward') {
+      const s = saved;
+      if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+      lastTouch = performance.now(); // hold auto-play for a moment after returning
+      const place = () => {
+        side.scrollTop = s.side;
+        scrollTo(0, s.y);
+        if (s.strip === strip.matches) {
+          pos = s.pos;
+          setPos(s.pos);
+        }
+      };
+      show(s.e, false, true);
+      place();
+      // show() swaps the photos in a moment; then restore, and again once they've
+      // loaded (the strip's width depends on them).
+      const settle = () => {
+        if (swapping) return requestAnimationFrame(settle);
+        place();
+        const imgs = Array.from(stack.querySelectorAll('img'));
+        const t0 = performance.now();
+        Promise.all(imgs.map((i) => i.decode?.().catch(() => {}))).then(() => {
+          if (performance.now() - t0 < 1500) place(); // not if they've already moved on
+        });
+      };
+      requestAnimationFrame(settle);
+    }
   }
 </script>
 
