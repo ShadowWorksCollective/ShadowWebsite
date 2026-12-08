@@ -362,7 +362,7 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
 <style>
   .opener-text {
     margin: 0;
-    font-size: calc(var(--intro) * 1.1);
+    font-size: clamp(30px, 2.2vw + 4px, 64px);
     font-weight: var(--intro-w);
     line-height: 1.2;
     letter-spacing: -0.015em;
@@ -375,16 +375,19 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
   .essay {
     --pane-top: calc(var(--hdr, 0px) + 16px);
     --pane-h: calc(100dvh - var(--hdr, 0px) - 32px);
+    /* Everything here scales with the window so wide monitors keep the same
+       proportions as a laptop: body copy 14.5px at 1440 wide, 19px at 2560. */
+    --body: clamp(14px, 0.42vw + 8.5px, 19px);
     display: grid;
     /* Text takes the spare width; the photo column stays modest. */
-    grid-template-columns: minmax(320px, 1fr) clamp(260px, 26vw, 460px) minmax(200px, 260px);
-    gap: 56px;
+    grid-template-columns: clamp(320px, 38vw, 900px) minmax(0, 1fr) clamp(200px, 15vw, 380px);
+    gap: clamp(40px, 3.2vw, 96px);
     align-items: start;
   }
   .essay-text {
     display: flex;
     flex-direction: column;
-    gap: 64px;
+    gap: clamp(48px, 3.5vw, 96px);
     min-width: 0;
   }
   .blk {
@@ -412,14 +415,14 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
   }
   .essay-text .prose {
     max-width: none;
-    font-size: 14px;
+    font-size: var(--body);
     line-height: 1.75;
   }
 
   /* Clear type scale in the left column:
      intro (largest) > section heading > item heading > body. */
   .essay-text .blk > h2.label {
-    font-size: max(22px, calc(var(--intro) * 0.75));
+    font-size: clamp(24px, 1.1vw + 10px, 40px);
     font-weight: var(--intro-w);
     line-height: 1.15;
     letter-spacing: -0.015em;
@@ -444,7 +447,7 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
   }
   .pillars h3,
   .do h3 {
-    font-size: 18px;
+    font-size: clamp(17px, 0.5vw + 10px, 24px);
     font-weight: 500;
     line-height: 1.25;
     letter-spacing: -0.01em;
@@ -456,7 +459,7 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
   .pillars p,
   .do p {
     margin: 0;
-    font-size: 14px;
+    font-size: var(--body);
     line-height: 1.75;
   }
   .do {
@@ -509,7 +512,9 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
     gap: 0 0.6ch;
     padding: 0 0 10px;
     background: var(--bg);
-    font-size: 12px;
+    font-size: clamp(12px, 0.2vw + 9px, 15px);
+    margin-left: auto;
+    max-width: 30vw;
   }
   .v-open {
     margin-left: auto;
@@ -525,9 +530,14 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
     gap: 8px;
     padding-bottom: 48px;
   }
+  .v-stack {
+    align-items: flex-end;
+  }
+  /* Photos stay a modest share of the window, right-aligned against the list. */
   .v-stack :global(img) {
     display: block;
     width: 100%;
+    max-width: 30vw;
     height: auto;
     background: var(--ph);
   }
@@ -543,7 +553,7 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
     margin-top: 10px;
   }
   .yn {
-    font-size: 22px;
+    font-size: clamp(22px, 0.9vw + 9px, 34px);
     font-weight: var(--intro-w);
     letter-spacing: -0.02em;
     margin-bottom: 8px;
@@ -558,7 +568,7 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
     padding: 0;
     display: flex;
     flex-direction: column;
-    font-size: 13px;
+    font-size: clamp(13px, 0.25vw + 9.5px, 16px);
     line-height: 1.35;
   }
   .vlist a {
