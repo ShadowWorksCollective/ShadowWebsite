@@ -63,7 +63,7 @@ const pretty = (u: string) => u.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$
             <h2 class="h2">Questions</h2>
             <div class="faq">
               {s.faq.map((item, i) => (
-                <details class="qa" open={i === 0}>
+                <details class:list={['qa', { 'is-open': i === 0 }]} open={i === 0}>
                   <summary>
                     <span class="pn">{num(i)}</span>
                     <span class="q">{item.question}</span>
@@ -93,6 +93,38 @@ const pretty = (u: string) => u.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$
         getSelection()?.selectAllChildren(b.previousElementSibling!);
       }
       setTimeout(() => (b.textContent = label), 1800);
+    });
+  });
+  // FAQ: slide the answer open/closed instead of snapping.
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  document.querySelectorAll<HTMLDetailsElement>('.qa').forEach((d) => {
+    const summary = d.querySelector('summary')!;
+    const answer = d.querySelector<HTMLElement>('.a')!;
+    let anim: Animation | undefined;
+    summary.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      const opening = !d.classList.contains('is-open');
+      d.classList.toggle('is-open', opening);
+      if (still.matches) {
+        d.open = opening;
+        return;
+      }
+      const from = d.getBoundingClientRect().height;
+      anim?.cancel();
+      answer.getAnimations().forEach((a) => a.cancel());
+      d.open = true;
+      const full = d.getBoundingClientRect().height;
+      const to = opening ? full : full - answer.getBoundingClientRect().height;
+      d.style.overflow = 'hidden';
+      const timing = { duration: 380, easing: 'cubic-bezier(0.25, 0.8, 0.25, 1)' };
+      anim = d.animate({ height: [`${from}px`, `${to}px`] }, timing);
+      answer.animate({ opacity: opening ? [0, 1] : [1, 0] }, { ...timing, duration: opening ? 380 : 220, fill: 'forwards' });
+      anim.onfinish = () => {
+        d.open = opening;
+        d.style.overflow = '';
+        answer.getAnimations().forEach((a) => a.cancel());
+        anim = undefined;
+      };
     });
   });
 </script>
@@ -216,7 +248,7 @@ const pretty = (u: string) => u.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$
     font-size: var(--c-item);
     transition: transform 0.2s;
   }
-  .qa[open] .plus {
+  .qa.is-open .plus {
     transform: rotate(45deg);
   }
   .a {
