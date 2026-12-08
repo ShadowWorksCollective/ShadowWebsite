@@ -2,7 +2,7 @@
 import { render } from 'astro:content';
 import { Image } from 'astro:assets';
 import BaseLayout from '../layouts/BaseLayout.astro';
-import { getAbout, getIndexRows, getSettings, type IndexKind } from '../lib/queries';
+import { getAbout, getAllEvents, getIndexRows, getSettings, type IndexKind, type IndexRow } from '../lib/queries';
 import { entryAsset } from '../lib/images';
 
 const about = await getAbout();
@@ -18,100 +18,220 @@ const NOUN: Record<IndexKind, [string, string]> = {
   event: ['event', 'events'],
   commission: ['commission', 'commissions'],
 };
-// Each "What we do" row shows its part of the archive: a count and a few images.
+
+// Archive photos: featured first, then the rest; never reuse one.
+const all = (await getIndexRows()).filter((r) => r.image);
+const ranked = [...all].sort((a, b) => Number(b.featured) - Number(a.featured));
+const used = new Set<string>();
+const take = (rows: IndexRow[], n: number): IndexRow[] => {
+  const out: IndexRow[] = [];
+  for (const r of rows) {
+    if (out.length >= n) break;
+    if (used.has(r.href)) continue;
+    used.add(r.href);
+    out.push(r);
+  }
+  return out;
+};
+
+// Practices first so each column gets a picture from its own part of the archive.
 const practices = await Promise.all(
   (data?.practices ?? []).map(async (p) => {
     const rows = await getIndexRows(p.kind);
-    const pics = rows
-      .filter((r) => r.image)
-      .sort((a, b) => Number(b.featured) - Number(a.featured))
-      .slice(0, 3);
-    return { ...p, count: rows.length, pics, href: HREF[p.kind], noun: NOUN[p.kind][rows.length === 1 ? 0 : 1] };
+    return { ...p, rows, href: HREF[p.kind], noun: NOUN[p.kind][rows.length === 1 ? 0 : 1] };
   }),
 );
-const paras = (s: string) => s.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+// Reserve nothing yet: choose essay + quote photos first, then practice covers from what remains.
+const essay = take(ranked, 5);
+const [quotePhoto] = take(ranked, 1);
+const covers = practices.map((p) => {
+  const pool = p.rows.filter((r) => r.image).sort((a, b) => Number(b.featured) - Number(a.featured));
+  return take(pool, 1)[0] ?? pool[0];
+});
+
+// Timeline: every entry grouped by year, newest year first.
+const timelineRows = await getIndexRows();
+const byYear = new Map<number, typeof timelineRows>();
+for (const r of timelineRows) byYear.set(r.year, [...(byYear.get(r.year) ?? []), r]);
+const timeline = [...byYear.entries()].sort((a, b) => b[0] - a[0]);
+
+// Worked with: unique venues and artists/crews from events, each linked to the first event naming them.
+const events = await getAllEvents();
+const venues = new Map<string, string>();
+const artists = new Map<string, string>();
+for (const e of events) {
+  const href = `/events/${e.id}`;
+  const v = e.data.venue?.trim();
+  if (v && !venues.has(v)) venues.set(v, href);
+  for (const a of e.data.artists) {
+    const n = a.trim();
+    if (n && !artists.has(n)) artists.set(n, href);
+  }
+}
+const byName = (a: [string, string], b: [string, string]) => a[0].localeCompare(b[0]);
+const venueList = [...venues.entries()].sort(byName);
+const artistList = [...artists.entries()].sort(byName);
+
+
+const firstPara = (s: string) => s.split(/\n\s*\n/).map((p) => p.trim()).find(Boolean) ?? '';
 const num = (i: number) => String(i + 1).padStart(2, '0');
 ---
 
 <BaseLayout title={title} description={data?.intro} image={image}>
   <h1 class="visually-hidden">{title}</h1>
 
-  {data?.intro && <p class="about-lede">{data.intro}</p>}
-
   {
     image && (
-      <figure class="lead">
-        <div class="lead-frame">
+      <section class="opener" aria-label="Introduction">
+        <div class="opener-frame">
           <Image src={image} alt={data?.imageAlt ?? ''} widths={[800, 1400, 2000, 2600]} sizes="100vw" loading="eager" />
         </div>
-        {data?.imageCaption && <figcaption class="mu">{data.imageCaption}</figcaption>}
-      </figure>
-    )
-  }
-
-  {
-    Content && (
-      <section class="split">
-        <h2 class="label">Who we are</h2>
-        <div class="prose who"><Content /></div>
+        {data?.intro && (
+          <p class="opener-text">{data.intro}</p>
+        )}
+        {data?.imageCaption && <p class="opener-cap mu">{data.imageCaption}</p>}
       </section>
     )
   }
+  {!image && data?.intro && <p class="opener-text static">{data.intro}</p>}
 
-  {
-    data && data.pillars.length > 0 && (
-      <section class="block">
-        <h2 class="label">Approach</h2>
-        <ol class="pillars">
-          {data.pillars.map((p, i) => (
-            <li>
-              <span class="pn">{num(i)}</span>
-              <h3>{p.title}</h3>
-              <p class="mu">{p.text}</p>
-            </li>
-          ))}
-        </ol>
-      </section>
-    )
-  }
+  <section class="essay">
+    <div class="essay-text">
+      {
+        Content && (
+          <div class="who">
+            <h2 class="label">Who we are</h2>
+            <div class="prose"><Content /></div>
+          </div>
+        )
+      }
+      {
+        data && data.pillars.length > 0 && (
+          <div class="pillars">
+            <h2 class="label">Approach</h2>
+            <ol>
+              {data.pillars.map((p, i) => (
+                <li>
+                  <h3><span class="mu">{num(i)}</span> {p.title}</h3>
+                  <p class="mu">{p.text}</p>
+                </li>
+              ))}
+            </ol>
+          </div>
+        )
+      }
+    </div>
+    <div class="essay-pics">
+      {
+        essay.map((r, i) => (
+          <figure>
+            <a href={r.href} class="pic" aria-label={r.title}>
+              <Image
+                src={r.image!}
+                alt={r.imageAlt}
+                widths={[480, 800, 1200]}
+                sizes="(min-width: 860px) 760px, 100vw"
+                loading={i < 1 ? 'eager' : 'lazy'}
+              />
+            </a>
+            <figcaption>
+              <a href={r.href} class="hl">{r.title} – {r.year}</a>
+            </figcaption>
+          </figure>
+        ))
+      }
+    </div>
+  </section>
 
   {
     data?.quote && (
-      <section class="block">
-        {data.quoteTitle && <h2 class="label">{data.quoteTitle}</h2>}
-        <blockquote class="quote">{data.quote}</blockquote>
+      <section class="band" aria-label={data.quoteTitle ?? 'Quote'}>
+        {quotePhoto?.image && (
+          <Image src={quotePhoto.image} alt="" widths={[800, 1400, 2000]} sizes="100vw" loading="lazy" />
+        )}
+        <div class="band-in">
+          {data.quoteTitle && <h2 class="label">{data.quoteTitle}</h2>}
+          <blockquote>{data.quote}</blockquote>
+        </div>
       </section>
     )
   }
 
   {
     practices.length > 0 && (
-      <section class="block">
+      <section class="do">
         <h2 class="label">What we do</h2>
-        <div class="practices">
+        <div class="do-grid">
           {practices.map((p, i) => (
-            <article class="practice">
-              <span class="pn">{num(i)}</span>
-              <div class="p-text">
-                <h3>
-                  <a href={p.href} class="hl">{p.title}</a>
-                </h3>
-                <div class="prose">
-                  {paras(p.text).map((t) => <p>{t}</p>)}
-                </div>
-                <a href={p.href} class="hl more">
-                  See all {p.count} {p.noun} →
-                </a>
-              </div>
-              <a href={p.href} class="p-pics" tabindex="-1" aria-hidden="true">
-                {p.pics.map((r) => (
-                  <span class="p-pic">
-                    <Image src={r.image!} alt="" widths={[300, 600]} sizes="(min-width: 860px) 14vw, 30vw" loading="lazy" />
-                  </span>
-                ))}
+            <article class="do-col">
+              <a href={p.href} class="do-pic" tabindex="-1" aria-hidden="true">
+                {covers[i]?.image && (
+                  <Image
+                    src={covers[i]!.image!}
+                    alt=""
+                    widths={[400, 700, 1000]}
+                    sizes="(min-width: 860px) 33vw, 100vw"
+                    loading="lazy"
+                  />
+                )}
               </a>
+              <h3><a href={p.href} class="hl">{p.title}</a></h3>
+              <p class="do-sum mu">{firstPara(p.text)}</p>
+              <a href={p.href} class="hl more">see all {p.rows.length} {p.noun} →</a>
             </article>
           ))}
+        </div>
+      </section>
+    )
+  }
+
+  {
+    timeline.length > 0 && (
+      <section class="chapter">
+        <h2 class="label">Timeline</h2>
+        <div class="years">
+          {timeline.map(([year, rows]) => (
+            <div class="year">
+              <div class="y">
+                <span class="yn">{year}</span>
+                <span class="mu yc">{rows.length}</span>
+              </div>
+              <p class="ents">
+                {rows.map((r, i) => (
+                  <>
+                    <a href={r.href} class="hl">{r.title}</a>
+                    {i < rows.length - 1 && <span class="mu"> · </span>}
+                  </>
+                ))}
+              </p>
+            </div>
+          ))}
+        </div>
+      </section>
+    )
+  }
+
+  {
+    venueList.length + artistList.length > 0 && (
+      <section class="chapter">
+        <h2 class="label">Worked with</h2>
+        <div class="lists">
+          {venueList.length > 0 && (
+            <div>
+              <h3 class="label">venues <span>({venueList.length})</span></h3>
+              <ul>
+                {venueList.map(([name, href]) => <li><a href={href} class="hl">{name}</a></li>)}
+              </ul>
+            </div>
+          )}
+          {artistList.length > 0 && (
+            <div>
+              <h3 class="label">artists + crews <span>({artistList.length})</span></h3>
+              <ul>
+                {artistList.map(([name, href]) => <li><a href={href} class="hl">{name}</a></li>)}
+              </ul>
+            </div>
+          )}
         </div>
       </section>
     )
@@ -124,144 +244,276 @@ const num = (i: number) => String(i + 1).padStart(2, '0');
 </BaseLayout>
 
 <style>
-  .about-lede {
-    font-size: calc(var(--intro) * 1.25);
-    font-weight: var(--intro-w);
-    line-height: 1.15;
-    letter-spacing: -0.02em;
-    max-width: 26ch;
-    text-wrap: balance;
-  }
-
-  .lead {
+  /* ---- Opener: full-bleed photo, inverted statement box ---- */
+  .opener {
+    position: relative;
+    margin: -24px calc(-1 * var(--gutter)) 0;
     display: flex;
     flex-direction: column;
-    gap: 8px;
   }
-  .lead-frame {
-    aspect-ratio: 21 / 9;
+  .opener-frame {
+    aspect-ratio: 16 / 8;
+    max-height: 82vh;
     overflow: hidden;
     background: var(--ph);
   }
-  .lead-frame :global(img) {
+  .opener-frame :global(img) {
     width: 100%;
     height: 100%;
     object-fit: cover;
+    display: block;
   }
-  .lead figcaption {
+  .opener-text {
+    position: absolute;
+    left: var(--gutter);
+    bottom: var(--gutter);
+    max-width: min(30ch, calc(100% - 2 * var(--gutter)));
+    margin: 0;
+    padding: 14px 18px 16px;
+    background: var(--bg);
+    color: var(--fg);
+    font-size: calc(var(--intro) * 1.1);
+    font-weight: var(--intro-w);
+    line-height: 1.2;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+  }
+  .opener-text.static {
+    position: static;
+    padding: 0;
+    max-width: 26ch;
+  }
+  .opener-cap {
+    margin: 8px var(--gutter) 0;
     font-size: 11px;
   }
 
-  .who {
-    font-size: 17px;
-    line-height: 1.65;
-    max-width: 60ch;
+  /* ---- Essay: sticky text + stacked photos ---- */
+  .essay {
+    display: grid;
+    grid-template-columns: minmax(320px, 400px) minmax(0, 1fr);
+    gap: 40px;
+    align-items: start;
   }
-
-  .block {
+  .essay-text {
+    position: sticky;
+    top: 24px;
+    max-height: calc(100vh - 48px);
+    overflow-y: auto;
     display: flex;
     flex-direction: column;
-    gap: 20px;
-    border-top: 1px solid var(--fg);
-    padding-top: 14px;
+    gap: 32px;
+    scrollbar-width: thin;
+    padding-right: 4px;
   }
-  .pn {
-    font-size: 11px;
-    color: var(--mu);
-  }
-
+  .who,
   .pillars {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    border-top: 1px solid var(--fg);
+    padding-top: 12px;
+  }
+  .who .prose {
+    font-size: 14px;
+    line-height: 1.65;
+  }
+  .pillars ol {
     list-style: none;
     margin: 0;
     padding: 0;
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-    gap: 32px 40px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
   }
   .pillars li {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 6px;
   }
-  .pillars h3,
-  .practice h3 {
+  .pillars h3 {
+    font-size: 15px;
+    font-weight: var(--intro-w);
+    line-height: 1.2;
+  }
+  .pillars p {
+    font-size: 13px;
+    line-height: 1.6;
+    margin: 0;
+    text-transform: none;
+    letter-spacing: 0;
+  }
+  .essay-pics {
+    display: flex;
+    flex-direction: column;
+    gap: 40px;
+    min-width: 0;
+  }
+  .essay-pics figure {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .pic {
+    display: block;
+    background: var(--ph);
+    overflow: hidden;
+  }
+  .essay-pics figure {
+    align-items: flex-start;
+  }
+  /* Photos are capped in height so portrait shots stay modest. */
+  .pic :global(img) {
+    display: block;
+    width: auto;
+    max-width: 100%;
+    height: auto;
+    max-height: min(62vh, 560px);
+  }
+  .essay-pics figcaption {
+    font-size: 11px;
+  }
+
+  /* ---- Quote band over a darkened photo (always white text) ---- */
+  .band {
+    position: relative;
+    margin: 0 calc(-1 * var(--gutter));
+    min-height: 48vh;
+    display: flex;
+    align-items: flex-end;
+    overflow: hidden;
+    background: #111;
+    color: #fff;
+  }
+  .band > :global(img) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .band::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background:
+      linear-gradient(to top, rgba(0, 0, 0, 0.88), rgba(0, 0, 0, 0.55) 60%, rgba(0, 0, 0, 0.4)),
+      rgba(0, 0, 0, 0.25);
+  }
+  .band-in {
+    position: relative;
+    z-index: 2;
+    padding: calc(var(--gutter) * 1.5) var(--gutter);
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    max-width: 1100px;
+  }
+  .band-in .label {
+    color: rgba(255, 255, 255, 0.75);
+  }
+  .band blockquote {
+    margin: 0;
+    font-size: clamp(20px, 2.8vw, 40px);
+    font-weight: 300;
+    line-height: 1.3;
+    letter-spacing: -0.015em;
+    text-transform: none;
+    text-wrap: pretty;
+    color: #fff;
+  }
+
+  /* ---- What we do ---- */
+  .do {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    border-top: 1px solid var(--fg);
+    padding-top: 12px;
+  }
+  .do-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 32px;
+  }
+  .do-col {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    align-items: flex-start;
+  }
+  .do-pic {
+    display: block;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    background: var(--ph);
+  }
+  .do-pic :global(img) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform 0.6s;
+  }
+  .do-pic:hover :global(img) {
+    transform: scale(1.03);
+  }
+  .do-col h3 {
     font-size: max(18px, calc(var(--intro) * 0.6));
     font-weight: var(--intro-w);
     line-height: 1.15;
     letter-spacing: -0.01em;
   }
-  .pillars p {
+  .do-sum {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.6;
     text-transform: none;
     letter-spacing: 0;
-    font-size: 14px;
-    line-height: 1.6;
-    max-width: 42ch;
-  }
-
-  .quote {
-    margin: 0;
-    font-style: italic;
-    font-size: max(18px, calc(var(--intro) * 0.8));
-    font-weight: var(--intro-w);
-    line-height: 1.4;
-    max-width: 40ch;
-    text-transform: none;
-    letter-spacing: -0.005em;
-    text-wrap: pretty;
-  }
-
-  .practices {
-    display: flex;
-    flex-direction: column;
-  }
-  .practice {
-    display: grid;
-    grid-template-columns: 48px minmax(0, 1fr) minmax(0, 0.9fr);
-    gap: 24px 32px;
-    padding: 24px 0;
-    border-top: 1px solid var(--ln);
-  }
-  .practice:first-child {
-    border-top: 0;
-    padding-top: 4px;
-  }
-  .p-text {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-    align-items: flex-start;
-  }
-  .p-text .prose {
-    font-size: 14px;
-    line-height: 1.65;
-    max-width: 58ch;
-  }
-  .more {
-    margin-top: 4px;
-  }
-  .p-pics {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 6px;
-    align-self: start;
-    position: sticky;
-    top: 24px;
-  }
-  .p-pic {
-    aspect-ratio: 4 / 5;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    -webkit-box-orient: vertical;
     overflow: hidden;
-    background: var(--ph);
-  }
-  .p-pic :global(img) {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    transition: transform 0.6s;
-  }
-  .p-pics:hover .p-pic :global(img) {
-    transform: scale(1.04);
   }
 
+  /* ---- Timeline + worked with ---- */
+  .chapter {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    border-top: 1px solid var(--fg);
+    padding-top: 14px;
+  }
+  .years { display: flex; flex-direction: column; }
+  .year {
+    display: grid;
+    grid-template-columns: 160px minmax(0, 1fr);
+    gap: 12px 32px;
+    padding: 14px 0;
+    border-top: 1px solid var(--ln);
+    align-items: baseline;
+  }
+  .year:first-child { border-top: 0; padding-top: 0; }
+  .y { display: flex; align-items: baseline; gap: 10px; }
+  .yn {
+    font-size: max(20px, calc(var(--intro) * 0.8));
+    font-weight: var(--intro-w);
+    letter-spacing: -0.02em;
+    line-height: 1;
+  }
+  .yc { font-size: 11px; }
+  .ents { font-size: 13px; line-height: 1.9; }
+
+  .lists { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 48px; }
+  .lists ul { list-style: none; padding: 0; margin-top: 12px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+  .lists h3 span { font-size: inherit; }
+
+
+  /* ---- CTA ---- */
   .cta {
     display: flex;
     flex-wrap: wrap;
@@ -272,7 +524,7 @@ const num = (i: number) => String(i + 1).padStart(2, '0');
     padding-top: 20px;
   }
   .cta-link {
-    font-size: clamp(32px, 6vw, 88px);
+    font-size: clamp(32px, 8vw, 120px);
     font-weight: var(--intro-w);
     line-height: 1;
     letter-spacing: -0.03em;
@@ -287,22 +539,41 @@ const num = (i: number) => String(i + 1).padStart(2, '0');
   }
 
   @media (max-width: 860px) {
-    .about-lede {
-      font-size: min(calc(var(--intro) * 1.25), 26px);
+    .opener {
+      margin-top: -24px;
     }
-    .lead-frame {
+    .opener-frame {
+      aspect-ratio: 4 / 5;
+      max-height: none;
+    }
+    .opener-text {
+      font-size: min(calc(var(--intro) * 1.1), 22px);
+      padding: 12px 14px 14px;
+    }
+    .essay {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 32px;
+    }
+    .essay-text {
+      position: static;
+      max-height: none;
+      overflow: visible;
+    }
+    .band {
+      min-height: 40vh;
+    }
+    .do-grid {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 40px;
+    }
+    .do-pic {
       aspect-ratio: 4 / 3;
     }
-    .practice {
-      grid-template-columns: 32px minmax(0, 1fr);
-    }
-    .p-pics {
-      grid-column: 1 / -1;
-      position: static;
-    }
+    .lists { grid-template-columns: 1fr; }
+    .year { grid-template-columns: 1fr; gap: 6px; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .p-pic :global(img) {
+    .do-pic :global(img) {
       transition: none;
     }
   }
