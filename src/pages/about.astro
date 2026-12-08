@@ -411,8 +411,20 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
   }
   .essay-text .prose {
     max-width: none;
-    font-size: 15px;
+    font-size: 14px;
     line-height: 1.75;
+  }
+
+  /* Clear type scale in the left column:
+     intro (largest) > section heading > item heading > body. */
+  .essay-text .blk > h2.label {
+    font-size: max(22px, calc(var(--intro) * 0.75));
+    font-weight: var(--intro-w);
+    line-height: 1.15;
+    letter-spacing: -0.015em;
+    text-transform: inherit;
+    color: var(--fg);
+    margin-bottom: 4px;
   }
   .pillars ol {
     list-style: none;
@@ -431,9 +443,10 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
   }
   .pillars h3,
   .do h3 {
-    font-size: 15px;
+    font-size: 18px;
     font-weight: 500;
-    line-height: 1.3;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
   }
   .pillars h3 .mu {
     font-weight: 400;
@@ -449,7 +462,7 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
     gap: 40px;
   }
   .do h2 {
-    margin-bottom: -20px;
+    margin-bottom: -16px;
   }
   .do article p + p {
     margin-top: 0.7em;
