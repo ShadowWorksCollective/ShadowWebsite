@@ -212,10 +212,21 @@ const active = current ?? 'all';
 
     // Keyboard selection wins over the mouse highlight until the mouse moves again.
     let lastXY = '';
-    list.addEventListener('mousemove', (e) => {
+    // Moving the mouse hands selection back to it: the row under the cursor becomes
+    // the selected row (so the arrows carry on from there), or nothing is selected.
+    document.addEventListener('mousemove', (e) => {
       const xy = `${e.clientX},${e.clientY}`;
-      if (xy !== lastXY) list.classList.remove('kbd');
+      if (xy === lastXY) return;
       lastXY = xy;
+      if (!list.classList.contains('kbd') && !list.contains(document.activeElement)) return;
+      list.classList.remove('kbd');
+      const hovered = (e.target as HTMLElement).closest<HTMLElement>('[data-row]');
+      const active = document.activeElement as HTMLElement | null;
+      if (hovered && list.contains(hovered)) {
+        if (active !== hovered) hovered.focus({ preventScroll: true });
+      } else if (active?.matches('[data-row]') && list.contains(active)) {
+        active.blur();
+      }
     });
     list.addEventListener('keydown', (e) => {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Tab') list.classList.add('kbd');
