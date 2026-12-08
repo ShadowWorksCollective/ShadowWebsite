@@ -88,7 +88,7 @@ const active = current ?? 'all';
             <div class="row" data-row tabindex="0" aria-expanded="false" aria-controls={id}>
               <span class="mu">{r.year}</span>
               <span class="tc">
-                <a href={r.href} class="t" tabindex="-1">{r.title}</a>
+                <span class="t">{r.title}</span>
               </span>
               <span class="mu hide">
                 {KIND_LABEL[r.kind]}
@@ -205,7 +205,7 @@ const active = current ?? 'all';
 
     list.addEventListener('click', (e) => {
       const t = e.target as HTMLElement;
-      if (t.closest('a')) return; // title / links go straight to the page
+      if (t.closest('a')) return; // links in the open panel go straight to the page
       const row = t.closest<HTMLElement>('[data-row]');
       if (row) toggle(row);
     });
@@ -381,11 +381,6 @@ const active = current ?? 'all';
   }
   .open > .row .t {
     font-size: 2em;
-  }
-  .t:hover {
-    text-decoration: underline;
-    text-underline-offset: 3px;
-    text-decoration-thickness: 1px;
   }
   .row .th {
     transition: opacity 0.3s;
