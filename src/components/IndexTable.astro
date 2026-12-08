@@ -340,16 +340,29 @@ const active = current ?? 'all';
     cursor: pointer;
   }
   .rows:not(.kbd) .row[data-row]:hover,
-  .row[data-row]:focus-visible,
-  .open > .row {
+  .row[data-row]:focus-visible {
     background: var(--fg);
     color: var(--bg);
     outline: none;
   }
   .rows:not(.kbd) .row[data-row]:hover .mu,
-  .row[data-row]:focus-visible .mu,
-  .open > .row .mu {
+  .row[data-row]:focus-visible .mu {
     color: var(--bg);
+  }
+  /* An open entry stays in normal colours (no big inverted block); a rule
+     above and below and the larger title mark it instead. */
+  .open > .row.row,
+  .open > .row.row:hover,
+  .open > .row.row:focus-visible {
+    background: none;
+    color: inherit;
+    border-top-color: var(--fg);
+  }
+  .open > .row.row .mu {
+    color: var(--mu);
+  }
+  .open > .exp {
+    border-bottom: 1px solid var(--fg);
   }
   .tc {
     min-width: 0;
@@ -385,17 +398,7 @@ const active = current ?? 'all';
   .open > .exp {
     grid-template-rows: 1fr;
   }
-  /* The open entry is one inverted block: row + expanded section. */
-  .exp {
-    margin: 0 -6px;
-    padding: 0 6px;
-    background: var(--fg);
-    color: var(--bg);
-    --mu-inv: color-mix(in srgb, var(--bg) 62%, var(--fg));
-  }
-  .exp .mu {
-    color: var(--mu-inv);
-  }
+
   .exp-in {
     overflow: hidden;
     min-height: 0;
@@ -435,8 +438,8 @@ const active = current ?? 'all';
   }
   .fl:hover,
   .fl:focus-visible {
-    background: var(--bg);
-    color: var(--fg);
+    background: var(--fg);
+    color: var(--bg);
     text-decoration: none;
     outline: none;
   }
@@ -450,7 +453,7 @@ const active = current ?? 'all';
     width: 120px;
     height: 80px;
     overflow: hidden;
-    background: color-mix(in srgb, var(--bg) 15%, var(--fg));
+    background: var(--ph);
   }
   .strip-i :global(img) {
     width: 100%;
@@ -487,14 +490,14 @@ const active = current ?? 'all';
   }
   .exp .open:hover,
   .exp .open:focus-visible {
-    background: var(--bg);
-    color: var(--fg);
+    background: var(--fg);
+    color: var(--bg);
     outline: none;
   }
   .exp-img {
     grid-column: 4 / 6;
     display: block;
-    background: color-mix(in srgb, var(--bg) 15%, var(--fg));
+    background: var(--ph);
     max-height: 320px;
     overflow: hidden;
   }
