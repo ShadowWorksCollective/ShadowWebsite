@@ -302,9 +302,6 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
     let lastTouch = 0;
     let last = performance.now();
     let swapping = false; // true while a crossfade is in flight
-    // Set once someone picks an entry by tapping (phones) or comes back to the page:
-    // auto-play then only scrolls that entry's photos and never moves on from it.
-    let pinned = false;
 
     const show = (e: number, auto = false, instant = false) => {
       const entry = entries[e];
@@ -357,7 +354,7 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
     };
 
     const nextFeatured = () => {
-      if (!featured.length || pinned) return;
+      if (!featured.length) return;
       const at = order.indexOf(cur);
       const after = featured.find((e) => order.indexOf(e) > at);
       show(after ?? featured[0], true);
@@ -373,7 +370,6 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
         if (noHover.matches && downOn !== e && entries[e]?.imgs.length) {
           ev.preventDefault();
           lastTouch = performance.now();
-          pinned = true;
           show(e);
         }
       });
@@ -429,17 +425,6 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
     // the entry being shown, how far through its photos, the lists' scroll and
     // the page scroll. Saved on leaving; only used for back/forward visits.
     const KEY = 'sw-about-state';
-    // Safari/Chrome may hand back the page exactly as it was (back/forward cache).
-    // Its clocks are stale then, so make sure auto-play doesn't jump straight on.
-    addEventListener('pageshow', (ev) => {
-      if (!ev.persisted) return;
-      const now = performance.now();
-      lastTouch = now;
-      shownAt = now;
-      atEndSince = 0;
-      inside = false;
-      pinned = true;
-    });
     addEventListener('pagehide', () => {
       try {
         sessionStorage.setItem(
@@ -453,19 +438,11 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
     try {
       saved = JSON.parse(sessionStorage.getItem(KEY) || 'null');
     } catch {}
-    // Restore when coming back to About in this tab (Back, or a link): not on a reload.
-    if (saved && nav?.type !== 'reload') {
+    if (saved && nav?.type === 'back_forward') {
       const s = saved;
       if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
       lastTouch = performance.now(); // hold auto-play for a moment after returning
-      pinned = true;
-      // Stop restoring the moment they scroll/touch themselves.
-      let user = false;
-      for (const ev of ['wheel', 'touchstart', 'keydown', 'pointerdown']) {
-        addEventListener(ev, () => (user = true), { once: true, passive: true });
-      }
       const place = () => {
-        if (user) return;
         side.scrollTop = s.side;
         scrollTo(0, s.y);
         if (s.strip === strip.matches) {
