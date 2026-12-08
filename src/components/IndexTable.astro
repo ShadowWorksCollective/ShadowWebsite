@@ -88,7 +88,7 @@ const active = current ?? 'all';
             <div class="row" data-row tabindex="0" aria-expanded="false" aria-controls={id}>
               <span class="mu">{r.year}</span>
               <span class="tc">
-                <span class="t">{r.title}</span>
+                <a href={r.href} class="t" tabindex="-1">{r.title}</a>
               </span>
               <span class="mu hide">
                 {KIND_LABEL[r.kind]}
@@ -205,8 +205,11 @@ const active = current ?? 'all';
 
     list.addEventListener('click', (e) => {
       const t = e.target as HTMLElement;
-      if (t.closest('a')) return; // links in the open panel go straight to the page
       const row = t.closest<HTMLElement>('[data-row]');
+      // The title only works as a link once its row is open; on a closed row a
+      // tap/click on it just opens the row (nicer on phones).
+      if (row && t.closest('a.t') && !isOpen(row)) e.preventDefault();
+      else if (t.closest('a')) return; // links go straight to the page
       if (row) toggle(row);
     });
 
@@ -381,6 +384,14 @@ const active = current ?? 'all';
   }
   .open > .row .t {
     font-size: 2em;
+  }
+  .row .t {
+    cursor: inherit;
+  }
+  .open > .row .t:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-thickness: 1px;
   }
   .row .th {
     transition: opacity 0.3s;
