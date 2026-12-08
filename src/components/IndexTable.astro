@@ -113,12 +113,34 @@ const active = current ?? 'all';
                         {r.facts.map((f) => (
                           <div>
                             <dt class="mu">{f.label}</dt>
-                            <dd>{f.value}</dd>
+                            <dd>
+                              {f.value}
+                              {f.links?.map((l, j) => (
+                                <>
+                                  {j > 0 && <span class="sep">, </span>}
+                                  <a href={l.href} class="fl">{l.label}</a>
+                                </>
+                              ))}
+                            </dd>
                           </div>
                         ))}
                       </dl>
                     )}
-                    <a href={r.href} class="open">Open {KIND_LABEL[r.kind].toLowerCase()} →</a>
+                    {r.strip.length > 0 && (
+                      <div class="strip">
+                        {r.strip.map((m) => (
+                          <a href={r.href} class="strip-i" tabindex="-1">
+                            <Image src={m.image} alt={m.alt} widths={[160, 320]} sizes="120px" loading="lazy" />
+                          </a>
+                        ))}
+                      </div>
+                    )}
+                    <div class="acts">
+                      <a href={r.href} class="open">Open {KIND_LABEL[r.kind].toLowerCase()} →</a>
+                      {r.ticketUrl && (
+                        <a href={r.ticketUrl} class="open" target="_blank" rel="noopener">Tickets ↗</a>
+                      )}
+                    </div>
                   </div>
                   {r.image && (
                     <a href={r.href} class="exp-img" tabindex="-1" aria-hidden="true">
@@ -188,7 +210,15 @@ const active = current ?? 'all';
       if (row) toggle(row);
     });
 
+    // Keyboard selection wins over the mouse highlight until the mouse moves again.
+    let lastXY = '';
+    list.addEventListener('mousemove', (e) => {
+      const xy = `${e.clientX},${e.clientY}`;
+      if (xy !== lastXY) list.classList.remove('kbd');
+      lastXY = xy;
+    });
     list.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Tab') list.classList.add('kbd');
       const row = (e.target as HTMLElement).closest('li')?.querySelector<HTMLElement>('[data-row]');
       if (!row) return;
       if ((e.key === 'Enter' || e.key === ' ') && e.target === row) {
@@ -274,14 +304,14 @@ const active = current ?? 'all';
   .row[data-row] {
     cursor: pointer;
   }
-  .row[data-row]:hover,
+  .rows:not(.kbd) .row[data-row]:hover,
   .row[data-row]:focus-visible,
   .open > .row {
     background: var(--fg);
     color: var(--bg);
     outline: none;
   }
-  .row[data-row]:hover .mu,
+  .rows:not(.kbd) .row[data-row]:hover .mu,
   .row[data-row]:focus-visible .mu,
   .open > .row .mu {
     color: var(--bg);
@@ -290,7 +320,14 @@ const active = current ?? 'all';
     min-width: 0;
   }
   .t {
+    display: inline-block;
     font-size: 1.15em;
+    line-height: 1.15;
+    transform-origin: left center;
+    transition: font-size 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .open > .row .t {
+    font-size: 2em;
   }
   .t:hover {
     text-decoration: underline;
@@ -312,6 +349,17 @@ const active = current ?? 'all';
   }
   .open > .exp {
     grid-template-rows: 1fr;
+  }
+  /* The open entry is one inverted block: row + expanded section. */
+  .exp {
+    margin: 0 -6px;
+    padding: 0 6px;
+    background: var(--fg);
+    color: var(--bg);
+    --mu-inv: color-mix(in srgb, var(--bg) 62%, var(--fg));
+  }
+  .exp .mu {
+    color: var(--mu-inv);
   }
   .exp-in {
     overflow: hidden;
@@ -339,11 +387,49 @@ const active = current ?? 'all';
     align-items: flex-start;
   }
   .blurb {
-    max-width: 56ch;
+    max-width: 62ch;
     text-transform: none;
     letter-spacing: 0;
-    font-size: 15px;
-    line-height: 1.55;
+    font-size: 13px;
+    line-height: 1.65;
+  }
+  .fl {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-thickness: 1px;
+  }
+  .fl:hover,
+  .fl:focus-visible {
+    background: var(--bg);
+    color: var(--fg);
+    text-decoration: none;
+    outline: none;
+  }
+  .strip {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .strip-i {
+    display: block;
+    width: 120px;
+    height: 80px;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--bg) 15%, var(--fg));
+  }
+  .strip-i :global(img) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 0.6s;
+  }
+  .strip-i:hover :global(img) {
+    transform: scale(1.05);
+  }
+  .acts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
   }
   .ef {
     display: grid;
@@ -360,16 +446,20 @@ const active = current ?? 'all';
     padding: 3px 8px;
     margin-left: -8px;
   }
+  .exp .open {
+    border: 1px solid currentColor;
+    margin-left: 0;
+  }
   .exp .open:hover,
   .exp .open:focus-visible {
-    background: var(--fg);
-    color: var(--bg);
+    background: var(--bg);
+    color: var(--fg);
     outline: none;
   }
   .exp-img {
     grid-column: 4 / 6;
     display: block;
-    background: var(--ph);
+    background: color-mix(in srgb, var(--bg) 15%, var(--fg));
     max-height: 320px;
     overflow: hidden;
   }

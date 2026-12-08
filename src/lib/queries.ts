@@ -1,7 +1,7 @@
 import { getCollection, type CollectionEntry } from 'astro:content';
 import type { ImageMetadata } from 'astro';
 import { eventEnd, formatEventDate } from './format';
-import { entryAsset } from './images';
+import { entryAsset, entryMedia } from './images';
 
 /**
  * The data layer. ALL filtering/sorting lives here so the presentation
@@ -120,7 +120,11 @@ export interface IndexRow {
   /** Display date: "15 Aug 2025", "May 2025" or the year. */
   dateLabel: string;
   /** Extra facts shown when a row is expanded (empty values left out). */
-  facts: { label: string; value: string }[];
+  facts: Fact[];
+  /** A few gallery images (not the cover) for the expanded row's mini strip. */
+  strip: { image: ImageMetadata; alt: string }[];
+  /** Ticket link, only while an event is upcoming. */
+  ticketUrl?: string;
   image?: ImageMetadata;
   imageAlt: string;
   upcoming: boolean;
@@ -137,11 +141,22 @@ const KIND_BASE: Record<IndexKind, string> = {
 };
 
 
+export interface Fact {
+  label: string;
+  value?: string;
+  links?: { label: string; href: string }[];
+}
 type Titles = Map<string, string>;
-const workTitles = (refs: { id: string }[], titles: Titles) =>
-  refs.map((r) => titles.get(r.id)).filter(Boolean).join(', ');
-const facts = (pairs: [string, string | undefined][]) =>
-  pairs.filter(([, v]) => v).map(([label, value]) => ({ label, value: value! }));
+const workLinks = (refs: { id: string }[], titles: Titles) =>
+  refs
+    .filter((r) => titles.has(r.id))
+    .map((r) => ({ label: titles.get(r.id)!, href: `${KIND_BASE.work}/${r.id}` }));
+const facts = (list: Fact[]) => list.filter((f) => f.value || f.links?.length);
+const STRIP = 4;
+const stripOf = (entry: Parameters<typeof entryMedia>[0], gallery: Parameters<typeof entryMedia>[2]) =>
+  entryMedia(entry, undefined, gallery)
+    .flatMap((m) => (m.type === 'image' ? [{ image: m.image, alt: m.alt }] : []))
+    .slice(0, STRIP);
 
 function eventRow(e: Event, now: number, titles: Titles): IndexRow {
   const d = e.data;
@@ -155,11 +170,13 @@ function eventRow(e: Event, now: number, titles: Titles): IndexRow {
     blurb: d.shortDescription,
     dateLabel,
     facts: facts([
-      ['Date', dateLabel],
-      ['Venue', [d.venue, d.city].filter(Boolean).join(', ')],
-      ['Works', workTitles(d.relevantWorks, titles)],
-      ['Artists', d.artists.join(', ')],
+      { label: 'Date', value: dateLabel },
+      { label: 'Venue', value: [d.venue, d.city].filter(Boolean).join(', ') },
+      { label: 'Works', links: workLinks(d.relevantWorks, titles) },
+      { label: 'Artists', value: d.artists.join(', ') },
     ]),
+    strip: stripOf(e, d.gallery),
+    ticketUrl: eventEndTime(e) >= now ? d.ticketUrl : undefined,
     image: d.poster ? entryAsset(e, d.poster) : undefined,
     imageAlt: d.posterAlt ?? '',
     upcoming: eventEndTime(e) >= now,
@@ -180,16 +197,15 @@ async function workRow(w: Work): Promise<IndexRow> {
     blurb: w.data.shortDescription,
     dateLabel: String(w.data.year),
     facts: facts([
-      ['Medium', w.data.medium.join(', ')],
-      ['Location', w.data.location],
-      [
-        'Shown at',
-        shown.length
-          ? shown.slice(0, 3).map((e) => e.data.venue).join(', ') + (shown.length > 3 ? ` +${shown.length - 3} more` : '')
-          : undefined,
-      ],
-      ['Artists', w.data.artists.join(', ')],
+      { label: 'Medium', value: w.data.medium.join(', ') },
+      { label: 'Location', value: w.data.location },
+      {
+        label: 'Shown at',
+        links: shown.map((e) => ({ label: e.data.title, href: `${KIND_BASE.event}/${e.id}` })),
+      },
+      { label: 'Artists', value: w.data.artists.join(', ') },
     ]),
+    strip: stripOf(w, w.data.gallery),
     image: entryAsset(w, w.data.cover),
     imageAlt: w.data.coverAlt,
     upcoming: false,
@@ -209,9 +225,10 @@ function commissionRow(c: Commission, titles: Titles): IndexRow {
     blurb: c.data.shortDescription,
     dateLabel: String(c.data.year),
     facts: facts([
-      ['Client', c.data.client],
-      ['Works', workTitles(c.data.relevantWorks, titles)],
+      { label: 'Client', value: c.data.client },
+      { label: 'Works', links: workLinks(c.data.relevantWorks, titles) },
     ]),
+    strip: stripOf(c, c.data.gallery),
     image: entryAsset(c, c.data.cover),
     imageAlt: c.data.coverAlt,
     upcoming: false,
