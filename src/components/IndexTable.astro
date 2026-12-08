@@ -247,6 +247,10 @@ const active = current ?? 'all';
       let row: HTMLElement | null | undefined = inList
         ? active!.closest('li')?.querySelector<HTMLElement>('[data-row]')
         : hoverLi?.querySelector<HTMLElement>('[data-row]');
+      const arrow = e.key === 'ArrowDown' || e.key === 'ArrowUp';
+      // With an entry open, the arrows always step from that entry.
+      const openRow = list.querySelector<HTMLElement>('[data-row][aria-expanded="true"]');
+      if (arrow && openRow && !(openRow.parentElement as HTMLElement).hidden) row = openRow;
       if (!row || (row.parentElement as HTMLElement).hidden) return;
 
       if (e.key === 'Enter' || e.key === ' ') {
@@ -257,7 +261,7 @@ const active = current ?? 'all';
         toggle(row);
         return;
       }
-      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+      if (!arrow) return;
       list.classList.add('kbd');
       const all = rowsOf();
       const next = all[all.indexOf(row) + (e.key === 'ArrowDown' ? 1 : -1)];
@@ -339,15 +343,18 @@ const active = current ?? 'all';
   .row[data-row] {
     cursor: pointer;
   }
+  /* Hover / keyboard selection: a soft tint, not a full inversion, so it sits
+     with the open entry's plain styling instead of fighting it. */
   .rows:not(.kbd) .row[data-row]:hover,
   .row[data-row]:focus-visible {
-    background: var(--fg);
-    color: var(--bg);
+    background: var(--ph);
     outline: none;
   }
-  .rows:not(.kbd) .row[data-row]:hover .mu,
-  .row[data-row]:focus-visible .mu {
-    color: var(--bg);
+  .rows:not(.kbd) .row[data-row]:hover .t,
+  .row[data-row]:focus-visible .t {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-thickness: 1px;
   }
   /* An open entry stays in normal colours (no big inverted block); a rule
      above and below and the larger title mark it instead. */
@@ -355,11 +362,7 @@ const active = current ?? 'all';
   .open > .row.row:hover,
   .open > .row.row:focus-visible {
     background: none;
-    color: inherit;
     border-top-color: var(--fg);
-  }
-  .open > .row.row .mu {
-    color: var(--mu);
   }
   .open > .exp {
     border-bottom: 1px solid var(--fg);
