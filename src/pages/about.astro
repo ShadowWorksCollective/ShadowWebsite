@@ -3,7 +3,6 @@ import { render } from 'astro:content';
 import { Image, getImage } from 'astro:assets';
 import type { ImageMetadata } from 'astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
-import FeaturedCarousel from '../components/FeaturedCarousel.astro';
 import { getAbout, getAllEvents, getFeaturedRows, getIndexRows, getSettings, type IndexKind, type IndexRow } from '../lib/queries';
 import { entryAsset } from '../lib/images';
 
@@ -93,8 +92,7 @@ const venueList = listOf('venue');
 const artistList = listOf('artist');
 
 // Featured: same order as the homepage carousel; also the auto-play order.
-const featuredRows = await getFeaturedRows();
-const featuredLinks = featuredRows.map(linkFor).filter((l) => entries[l.e].featured);
+const featuredLinks = (await getFeaturedRows()).map(linkFor).filter((l) => entries[l.e].featured);
 const start = featuredLinks[0]?.e ?? Math.max(0, entries.findIndex((e) => e.featured));
 const first = entries[start];
 
@@ -146,12 +144,6 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
           </div>
         )
       }
-    </div>
-
-    <!-- Phones only (the photo pane is hidden there): the homepage featured strip,
-         between "What we do" and the archive lists. -->
-    <div class="m-car">
-      <FeaturedCarousel items={featuredRows} />
     </div>
 
     <!-- Middle: its own pane. Photos of the selected entry, slowly auto-scrolling. -->
@@ -714,11 +706,6 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
     outline: none;
   }
 
-  .m-car {
-    display: none;
-    min-width: 0;
-  }
-
   @media (max-width: 1100px) and (min-width: 861px) {
     .essay {
       grid-template-columns: minmax(0, 1.4fr) minmax(200px, 1fr);
@@ -742,14 +729,6 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
     }
     .viewer {
       display: none;
-    }
-    .m-car {
-      display: block;
-    }
-    /* No photo pane here, so no "currently showing" entry to mark. */
-    .vlist a.on:not(:focus-visible) {
-      background: none;
-      color: inherit;
     }
     .band {
       min-height: 40vh;
