@@ -265,7 +265,8 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
      One page scroll: only the photo viewer stays put. */
   .essay {
     display: grid;
-    grid-template-columns: minmax(300px, 440px) minmax(0, 1fr) minmax(200px, 260px);
+    /* Text column grows with the window (about 30% of it), within sensible limits. */
+    grid-template-columns: clamp(320px, 32vw, 620px) minmax(0, 1fr) minmax(200px, 260px);
     gap: 64px;
     align-items: start;
   }
@@ -346,7 +347,7 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
   .viewer-in {
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
+    align-items: flex-end; /* photo sits flush against the timeline list */
     gap: 10px;
     transition: opacity 0.2s;
   }
