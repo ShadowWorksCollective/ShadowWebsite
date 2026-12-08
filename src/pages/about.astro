@@ -284,7 +284,7 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
 
     let cur = start;
     let pos = 0;
-    let vel = 0; // current auto-scroll speed, px/s
+    let ramp = 0; // 0..1: how far into the ease-in auto-scroll is
     let atEndSince = 0;
     let shownAt = performance.now();
     let inside = false;
@@ -319,7 +319,7 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
         vMeta.textContent = `– ${entry.meta}`;
         viewer.scrollTop = 0;
         pos = 0;
-        vel = 0;
+        ramp = 0;
         atEndSince = 0;
         shownAt = performance.now();
         viewer.classList.remove('swap');
@@ -360,8 +360,9 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
 
     // Speed eases up to SPEED (and back down when paused or near the bottom),
     // rather than starting and stopping dead.
-    const EASE_IN = 900; // ms time constant speeding up
-    const EASE_OUT = 300; // ms time constant slowing down
+    const RAMP_IN = 2500; // ms to ease up to full speed
+    const RAMP_OUT = 700; // ms to ease to a stop when paused
+    const BRAKE = 40; // px before the bottom where it starts braking to rest
     const tick = (now: number) => {
       const dt = Math.min(64, now - last);
       last = now;
@@ -372,13 +373,14 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
       // Someone scrolled the pane by hand: carry on from there.
       if (Math.abs(viewer.scrollTop - Math.round(pos)) > 1) pos = viewer.scrollTop;
       const rem = max - pos;
-      let target = 0;
-      if (running && max > 2 && rem > 0.5 && now - shownAt > 1200) {
-        target = SPEED * Math.max(0.25, Math.min(1, rem / 30));
-      }
-      vel += (target - vel) * (1 - Math.exp(-dt / (target > vel ? EASE_IN : EASE_OUT)));
-      if (target === 0 && vel < 0.3) vel = 0;
-      if (vel > 0 && !swapping) {
+      const want = running && max > 2 && rem > 0.5 && now - shownAt > 1200;
+      ramp = want ? Math.min(1, ramp + dt / RAMP_IN) : Math.max(0, ramp - dt / RAMP_OUT);
+      // Smoothstep: no sudden change of pace at either end of the ramp.
+      const ease = ramp * ramp * (3 - 2 * ramp);
+      // Constant deceleration into the bottom, so it settles rather than stops.
+      const brake = Math.sqrt(Math.min(1, Math.max(0, rem) / BRAKE));
+      const vel = SPEED * ease * Math.max(brake, 0.02);
+      if (ramp > 0 && !swapping) {
         pos = Math.min(max, pos + (vel * dt) / 1000);
         viewer.scrollTop = pos;
       }
