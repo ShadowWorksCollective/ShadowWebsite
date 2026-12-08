@@ -156,7 +156,6 @@ const ratio = (m: Visual) => (m.type === 'image' ? `${m.image.width} / ${m.image
                 )}
               </div>
               <div class="strip-bar">
-                <span class="mu" data-strip-count>{b.items.length} images · swipe or use the arrows</span>
                 <span class="strip-arrows">
                   <button type="button" class="hl" data-strip-dir="-1" aria-label="Previous image">←</button>
                   <button type="button" class="hl" data-strip-dir="1" aria-label="Next image">→</button>
@@ -511,7 +510,7 @@ const ratio = (m: Visual) => (m.type === 'image' ? `${m.image.width} / ${m.image
   }
   .strip-bar {
     display: flex;
-    justify-content: space-between;
+    justify-content: flex-end;
     align-items: baseline;
     gap: 12px;
     font-size: 11px;
