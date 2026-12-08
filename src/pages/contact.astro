@@ -60,10 +60,10 @@ const pretty = (u: string) => u.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$
       {
         s.faq.length > 0 && (
           <section class="blk">
-            <h2 class="h2">Questions</h2>
+            <h2 class="h2">FAQ</h2>
             <div class="faq">
               {s.faq.map((item, i) => (
-                <details class:list={['qa', { 'is-open': i === 0 }]} open={i === 0}>
+                <details class="qa">
                   <summary>
                     <span class="pn">{num(i)}</span>
                     <span class="q">{item.question}</span>
