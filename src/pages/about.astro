@@ -257,7 +257,7 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
     const links = Array.from(side.querySelectorAll<HTMLAnchorElement>('a[data-e]'));
     // Timeline order of featured entries, for the auto-cycle.
     const order = links.map((a) => Number(a.dataset.e)).filter((e, i, all) => e >= 0 && all.indexOf(e) === i);
-    const featured = order.filter((e) => entries[e].featured);
+    const featured = order.filter((e) => entries[e].featured && entries[e].imgs.length);
 
     const reduce = matchMedia('(prefers-reduced-motion: reduce)');
     const SPEED = 22; // px per second
@@ -271,11 +271,15 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
     let inside = false;
     let lastTouch = 0;
     let last = performance.now();
+    let swapping = false; // true while a crossfade is in flight
 
     const show = (e: number, auto = false) => {
       const entry = entries[e];
       if (!entry || !entry.imgs.length || e === cur) return;
       cur = e;
+      // Hold auto-play until the new photos are in, so it can't skip on every frame.
+      swapping = true;
+      atEndSince = 0;
       links.forEach((a) => a.classList.toggle('on', Number(a.dataset.e) === e));
       viewer.classList.add('swap');
       const imgs = entry.imgs.map((m, i) => {
@@ -299,6 +303,7 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
         atEndSince = 0;
         shownAt = performance.now();
         viewer.classList.remove('swap');
+        swapping = false;
       });
       if (auto) {
         // Keep the auto-picked name in view inside the right pane (never scrolls the page).
@@ -338,7 +343,9 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
       last = now;
       const visible = viewer.offsetParent !== null;
       const idle = !inside && now - lastTouch > RESUME;
-      if (visible && idle && !reduce.matches) {
+      if (swapping) {
+        // wait for the crossfade to finish
+      } else if (visible && idle && !reduce.matches) {
         const max = viewer.scrollHeight - viewer.clientHeight;
         if (max > 2 && pos < max - 1) {
           if (now - shownAt > 1200) {
