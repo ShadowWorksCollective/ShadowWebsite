@@ -134,7 +134,7 @@ const num = (i: number) => String(i + 1).padStart(2, '0');
 <style>
   .cf {
     --field-bg: color-mix(in srgb, var(--fg) 7%, var(--bg));
-    --field-bg-focus: color-mix(in srgb, var(--fg) 12%, var(--bg));
+    --field-line: color-mix(in srgb, var(--fg) 35%, var(--bg));
     display: flex;
     flex-direction: column;
     gap: clamp(20px, 1.4vw, 32px);
@@ -157,19 +157,19 @@ const num = (i: number) => String(i + 1).padStart(2, '0');
     gap: inherit;
   }
 
-  /* Fields: borderless, a slightly lifted fill that brightens on focus. */
+  /* Fields: a thin outline that turns full white/black on focus. */
   input:not([type='radio']),
   textarea {
     font: inherit;
     font-size: var(--c-body);
     line-height: 1.6;
     color: var(--fg);
-    background: var(--field-bg);
-    border: 0;
+    background: transparent;
+    border: 1px solid var(--field-line);
     border-radius: 0;
     padding: 0.7em 0.85em;
     width: 100%;
-    transition: background-color 0.15s;
+    transition: border-color 0.15s;
   }
   textarea {
     resize: vertical;
@@ -178,7 +178,7 @@ const num = (i: number) => String(i + 1).padStart(2, '0');
   input:not([type='radio']):focus,
   textarea:focus {
     outline: none;
-    background: var(--field-bg-focus);
+    border-color: var(--fg);
   }
 
   /* Enquiry types. */
