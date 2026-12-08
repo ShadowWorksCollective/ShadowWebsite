@@ -43,9 +43,8 @@ const dev = import.meta.env.DEV;
           get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
           set: function (k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} },
         };
-        var q = new URLSearchParams(location.search).get('tweaks');
-        if (q !== null) ls.set('sw-tweaks-on', q === '0' || q === 'off' ? null : '1');
-        var enabled = dev || ls.get('sw-tweaks-on') === '1';
+        // The tweaks panel is a local-dev tool only (npm run dev).
+        var enabled = dev;
         var saved = {};
         if (enabled) { try { saved = JSON.parse(ls.get('sw-tweaks') || '{}'); } catch (e) {} }
 
@@ -104,7 +103,7 @@ const dev = import.meta.env.DEV;
       </main>
       <Footer />
     </div>
-    <TweaksPanel />
+    {dev && <TweaksPanel />}
   </body>
 </html>
 
