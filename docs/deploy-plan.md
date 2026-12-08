@@ -39,7 +39,7 @@ Written 8 Dec 2026. The site is built and committed on branch `claude/project-th
 | 6 | Create a free Cloudflare account (or sign in) | Josh |
 | 7 | A separate preview copy is set up (`env.preview` in `wrangler.jsonc`): no domain, no email, hidden from search engines | Claude (done) |
 | 8 | Run `npx wrangler login` in the project folder (opens a browser sign-in) | Josh |
-| 9 | Run `npm run deploy:preview` and share `https://shadowworks-preview.<your-subdomain>.workers.dev` with the team. The contact form shows its "please email us" fallback there. Re-run it after each change | Josh runs it, Claude checks the result |
+| 9 | Run `npm run deploy:preview` and share `https://shadowwebsite.<your-subdomain>.workers.dev` with the team. The contact form shows its "please email us" fallback there. Re-run it after each change | Josh runs it, Claude checks the result |
 
 ### Phase 4: Domain
 
