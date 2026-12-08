@@ -278,6 +278,17 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
     const featured = order.filter((e) => entries[e].featured && entries[e].imgs.length);
 
     const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+    // Phones: the photos run sideways in a strip (the stack scrolls, not the pane),
+    // and with no hover a first tap on a name shows it, a second tap opens it.
+    const strip = matchMedia('(max-width: 860px)');
+    const noHover = matchMedia('(hover: none)');
+    const scroller = () => (strip.matches ? stack : viewer);
+    const getPos = () => (strip.matches ? stack.scrollLeft : viewer.scrollTop);
+    const setPos = (v: number) => (strip.matches ? (stack.scrollLeft = v) : (viewer.scrollTop = v));
+    const maxPos = () => {
+      const el = scroller();
+      return strip.matches ? el.scrollWidth - el.clientWidth : el.scrollHeight - el.clientHeight;
+    };
     const SPEED = 22; // px per second
     const DWELL = 2500; // ms at the bottom (or on a single photo) before moving on
     const RESUME = 3500; // ms after the last interaction before auto-play resumes
@@ -324,6 +335,7 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
         vTitle.textContent = entry.title;
         vMeta.textContent = `– ${entry.meta}`;
         viewer.scrollTop = 0;
+        stack.scrollLeft = 0;
         pos = 0;
         ramp = 0;
         atEndSince = 0;
@@ -331,7 +343,7 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
         viewer.classList.remove('swap');
         swapping = false;
       });
-      if (auto) {
+      if (auto && !strip.matches) {
         // Keep the auto-picked name in view inside the right pane (never scrolls the page).
         const a = links.find((l) => Number(l.dataset.e) === e);
         if (a) {
@@ -350,8 +362,17 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
 
     links.forEach((a) => {
       const e = Number(a.dataset.e);
-      a.addEventListener('pointerenter', () => show(e));
+      let downOn = -1; // what was showing when this tap/click started
+      a.addEventListener('pointerdown', () => (downOn = cur));
+      a.addEventListener('pointerenter', (ev) => ev.pointerType === 'mouse' && !noHover.matches && show(e));
       a.addEventListener('focus', () => show(e));
+      a.addEventListener('click', (ev) => {
+        if (noHover.matches && downOn !== e && entries[e]?.imgs.length) {
+          ev.preventDefault();
+          lastTouch = performance.now();
+          show(e);
+        }
+      });
     });
     for (const pane of [viewer, side]) {
       pane.addEventListener('pointerenter', () => (inside = true));
@@ -375,9 +396,9 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
       const visible = viewer.offsetParent !== null;
       const idle = !inside && now - lastTouch > RESUME;
       const running = !swapping && visible && idle && !reduce.matches;
-      const max = viewer.scrollHeight - viewer.clientHeight;
+      const max = maxPos();
       // Someone scrolled the pane by hand: carry on from there.
-      if (Math.abs(viewer.scrollTop - Math.round(pos)) > 1) pos = viewer.scrollTop;
+      if (Math.abs(getPos() - Math.round(pos)) > 1) pos = getPos();
       const rem = max - pos;
       const want = running && max > 2 && rem > 0.5 && now - shownAt > 1200;
       ramp = want ? Math.min(1, ramp + dt / RAMP_IN) : Math.max(0, ramp - dt / RAMP_OUT);
@@ -388,7 +409,7 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
       const vel = SPEED * ease * Math.max(brake, 0.02);
       if (ramp > 0 && !swapping) {
         pos = Math.min(max, pos + (vel * dt) / 1000);
-        viewer.scrollTop = pos;
+        setPos(pos);
       }
       if (running && (max <= 2 || rem <= 0.5)) {
         atEndSince ||= now;
@@ -727,8 +748,36 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
       height: auto;
       overflow: visible;
     }
+    /* The photo pane becomes a sideways strip pinned under the header while the
+       lists below scroll past; tapping a name shows its photos here. */
     .viewer {
+      position: sticky;
+      top: var(--hdr, 0px);
+      z-index: 2;
+      justify-self: stretch;
+      width: auto;
+      padding: 10px 0 12px;
+      background: var(--bg);
+    }
+    .v-cap {
+      position: static;
+    }
+    .v-stack {
+      flex-direction: row;
+      align-items: stretch;
+      height: 34vh;
+      padding-bottom: 0;
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      scrollbar-width: none;
+    }
+    .v-stack::-webkit-scrollbar {
       display: none;
+    }
+    .v-stack :global(img) {
+      flex: none;
+      width: auto;
+      height: 100%;
     }
     .band {
       min-height: 40vh;
