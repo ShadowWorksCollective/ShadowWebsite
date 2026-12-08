@@ -32,15 +32,18 @@ const practices = (data?.practices ?? []).map((p) => {
 const peekCache = new Map<ImageMetadata, string>();
 const peek = async (img?: ImageMetadata) => {
   if (!img) return undefined;
-  if (!peekCache.has(img)) peekCache.set(img, (await getImage({ src: img, width: 480, format: 'webp' })).src);
+  if (!peekCache.has(img)) peekCache.set(img, (await getImage({ src: img, width: 1000, format: 'webp' })).src);
   return peekCache.get(img);
 };
 
 // Timeline: every entry grouped by year, newest year first.
-type Link = { label: string; href: string; peek?: string };
+type Link = { label: string; href: string; peek?: string; alt?: string; meta?: string };
 const byYear = new Map<number, Link[]>();
 for (const r of rows) {
-  byYear.set(r.year, [...(byYear.get(r.year) ?? []), { label: r.title, href: r.href, peek: await peek(r.image) }]);
+  byYear.set(r.year, [
+    ...(byYear.get(r.year) ?? []),
+    { label: r.title, href: r.href, peek: await peek(r.image), alt: r.imageAlt, meta: r.dateLabel },
+  ]);
 }
 const timeline = [...byYear.entries()].sort((a, b) => b[0] - a[0]);
 
@@ -64,12 +67,24 @@ const listOf = async (kind: 'venue' | 'artist'): Promise<Link[]> => {
   for (const [key, v] of pick) {
     if (v.kind !== kind) continue;
     const img = v.event.data.poster ? entryAsset(v.event, v.event.data.poster) : undefined;
-    out.push({ label: key.slice(kind.length + 1), href: `/events/${v.event.id}`, peek: await peek(img) });
+    out.push({
+      label: key.slice(kind.length + 1),
+      href: `/events/${v.event.id}`,
+      peek: await peek(img),
+      alt: v.event.data.posterAlt ?? '',
+      meta: v.event.data.title,
+    });
   }
   return out.sort((a, b) => a.label.localeCompare(b.label));
 };
 const venueList = await listOf('venue');
 const artistList = await listOf('artist');
+
+// What the middle viewer shows before anything is hovered: the first featured entry with a photo.
+const firstFeatured = rows.find((r) => r.featured && r.image) ?? rows.find((r) => r.image);
+const initial = firstFeatured
+  ? { src: await peek(firstFeatured.image), alt: firstFeatured.imageAlt, label: firstFeatured.title, meta: firstFeatured.dateLabel, href: firstFeatured.href }
+  : undefined;
 
 // One featured photo behind the quote.
 const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event') ?? rows.find((r) => r.image);
@@ -121,60 +136,62 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
       }
     </div>
 
-    <div class="essay-side">
+    <div class="viewer" aria-hidden="true">
+      {
+        initial?.src && (
+          <a href={initial.href} class="viewer-in" tabindex="-1" data-viewer>
+            <img src={initial.src} alt={initial.alt} />
+            <span class="viewer-cap">
+              <span data-v-label>{initial.label}</span> <span class="mu" data-v-meta>– {initial.meta}</span>
+            </span>
+          </a>
+        )
+      }
+    </div>
+
+    <nav class="side" aria-label="Archive overview">
       {
         timeline.length > 0 && (
           <section class="blk">
             <h2 class="label">Timeline</h2>
-            <div class="years">
-              {timeline.map(([year, links]) => (
-                <div class="year">
-                  <div class="y">
-                    <span class="yn">{year}</span>
-                    <span class="mu yc">{links.length}</span>
-                  </div>
-                  <p class="ents">
-                    {links.map((l, i) => (
-                      <>
-                        <a href={l.href} class="hl" data-peek={l.peek}>{l.label}</a>
-                        {i < links.length - 1 && <span class="mu"> · </span>}
-                      </>
-                    ))}
-                  </p>
-                </div>
-              ))}
-            </div>
+            {timeline.map(([year, links]) => (
+              <div class="yr">
+                <h3 class="yn">{year} <span class="mu yc">{links.length}</span></h3>
+                <ul class="vlist">
+                  {links.map((l) => (
+                    <li>
+                      <a href={l.href} data-peek={l.peek} data-alt={l.alt} data-meta={l.meta}>{l.label}</a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
           </section>
         )
       }
-
       {
-        venueList.length + artistList.length > 0 && (
-          <section class="blk">
-            <h2 class="label">Worked with</h2>
-            <div class="lists">
-              {[
-                ['Venues', venueList],
-                ['Artists + crews', artistList],
-              ].map(([label, list]) =>
-                (list as Link[]).length > 0 && (
-                  <div>
-                    <h3 class="label mu">
-                      {label} <span>({(list as Link[]).length})</span>
-                    </h3>
-                    <ul>
-                      {(list as Link[]).map((l) => (
-                        <li><a href={l.href} class="hl" data-peek={l.peek}>{l.label}</a></li>
-                      ))}
-                    </ul>
-                  </div>
-                ),
-              )}
-            </div>
-          </section>
+        [
+          ['Venues', venueList],
+          ['Artists + crews', artistList],
+        ].map(([label, list]) =>
+          (list as Link[]).length > 0 && (
+            <section class="blk">
+              <h2 class="label">
+                {label === 'Venues' ? 'Worked with · venues' : 'Worked with · artists + crews'}{' '}
+                <span class="mu">({(list as Link[]).length})</span>
+              </h2>
+              <ul class="vlist">
+                {(list as Link[]).map((l) => (
+                  <li>
+                    <a href={l.href} data-peek={l.peek} data-alt={l.alt} data-meta={l.meta}>{l.label}</a>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ),
         )
       }
-    </div>
+    </nav>
   </section>
 
   {
@@ -196,33 +213,38 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
     {settings.contactEmail && <a href={`mailto:${settings.contactEmail}`} class="hl mu">{settings.contactEmail}</a>}
   </section>
 
-  <div class="peek" aria-hidden="true"><img alt="" /></div>
 </BaseLayout>
 
 <script>
-  // Hovering a name in the timeline / worked-with lists shows its photo by the cursor.
-  const box = document.querySelector<HTMLElement>('.peek');
-  const img = box?.querySelector('img');
-  if (box && img && matchMedia('(hover: hover)').matches) {
-    let on: HTMLElement | null = null;
-    const move = (e: PointerEvent) => {
-      const w = box.offsetWidth || 260;
-      const h = box.offsetHeight || 180;
-      const x = e.clientX + 18 + w > innerWidth ? e.clientX - w - 18 : e.clientX + 18;
-      const y = Math.min(Math.max(8, e.clientY - h / 2), innerHeight - h - 8);
-      box.style.transform = `translate(${x}px, ${y}px)`;
-    };
-    document.addEventListener('pointerover', (e) => {
-      const a = (e.target as HTMLElement).closest<HTMLElement>('[data-peek]');
-      if (a === on) return;
-      on = a;
-      if (a) {
+  // Hovering (or focusing) a name in the right-hand list loads its photo into the middle column.
+  const viewer = document.querySelector<HTMLAnchorElement>('[data-viewer]');
+  if (viewer) {
+    const img = viewer.querySelector('img')!;
+    const label = viewer.querySelector<HTMLElement>('[data-v-label]')!;
+    const meta = viewer.querySelector<HTMLElement>('[data-v-meta]')!;
+    let current: HTMLElement | null = null;
+    const show = (a: HTMLAnchorElement) => {
+      if (a === current || !a.dataset.peek) return;
+      current?.classList.remove('on');
+      current = a;
+      a.classList.add('on');
+      viewer.classList.add('swap');
+      const next = new Image();
+      next.src = a.dataset.peek;
+      next.decode().catch(() => {}).finally(() => {
+        if (current !== a) return;
         img.src = a.dataset.peek!;
-        box.classList.add('on');
-        move(e);
-      } else box.classList.remove('on');
+        img.alt = a.dataset.alt ?? '';
+        viewer.href = a.href;
+        label.textContent = a.textContent;
+        meta.textContent = a.dataset.meta && a.dataset.meta !== a.textContent ? `– ${a.dataset.meta}` : '';
+        viewer.classList.remove('swap');
+      });
+    };
+    document.querySelectorAll<HTMLAnchorElement>('.side a[data-peek]').forEach((a) => {
+      a.addEventListener('pointerenter', () => show(a));
+      a.addEventListener('focus', () => show(a));
     });
-    document.addEventListener('pointermove', (e) => on && move(e));
   }
 </script>
 
@@ -237,10 +259,10 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
     text-wrap: balance;
   }
 
-  /* ---- Two columns: sticky text left, archive overview right ---- */
+  /* ---- Three columns: text | photo viewer | archive list ---- */
   .essay {
     display: grid;
-    grid-template-columns: minmax(380px, 520px) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) minmax(220px, 280px);
     gap: 56px;
     align-items: start;
   }
@@ -251,26 +273,23 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
     overflow-y: auto;
     display: flex;
     flex-direction: column;
-    gap: 36px;
+    gap: 56px;
     scrollbar-width: thin;
-    padding-right: 6px;
-  }
-  .essay-side {
-    display: flex;
-    flex-direction: column;
-    gap: 48px;
-    min-width: 0;
+    padding-right: 12px;
   }
   .blk {
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 18px;
     border-top: 1px solid var(--fg);
     padding-top: 12px;
   }
-  .prose {
-    font-size: 14px;
-    line-height: 1.65;
+
+  /* Readable body copy: normal case, comfortable size and measure. */
+  .essay-text .prose {
+    max-width: 62ch;
+    font-size: 16px;
+    line-height: 1.7;
   }
   .pillars ol {
     list-style: none;
@@ -278,114 +297,117 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
     padding: 0;
     display: flex;
     flex-direction: column;
-    gap: 18px;
+    gap: 28px;
   }
   .pillars li,
   .do article {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 8px;
     align-items: flex-start;
+    max-width: 62ch;
   }
   .pillars h3,
   .do h3 {
-    font-size: 15px;
-    font-weight: var(--intro-w);
-    line-height: 1.2;
+    font-size: 18px;
+    font-weight: 500;
+    line-height: 1.25;
+  }
+  .pillars h3 .mu {
+    font-weight: 400;
+    margin-right: 0.4ch;
   }
   .pillars p,
   .do p {
-    font-size: 13px;
-    line-height: 1.65;
     margin: 0;
+    font-size: 15px;
+    line-height: 1.7;
+    color: var(--fg);
     text-transform: none;
     letter-spacing: 0;
   }
   .do {
-    gap: 26px;
+    gap: 40px;
   }
   .do h2 {
-    margin-bottom: -12px;
+    margin-bottom: -22px;
+  }
+  .do article p + p {
+    margin-top: 0.6em;
   }
   .do .more {
-    font-size: 12px;
-    margin-top: 2px;
+    margin-top: 6px;
   }
 
-  /* ---- Timeline + worked with ---- */
-  .years {
+  /* Middle: sticky photo viewer. */
+  .viewer {
+    position: sticky;
+    top: 24px;
+    height: calc(100vh - 48px);
+    display: flex;
+  }
+  .viewer-in {
     display: flex;
     flex-direction: column;
-  }
-  .year {
-    display: grid;
-    grid-template-columns: 110px minmax(0, 1fr);
-    gap: 12px 28px;
-    padding: 14px 0;
-    border-top: 1px solid var(--ln);
-    align-items: baseline;
-  }
-  .year:first-child {
-    border-top: 0;
-    padding-top: 0;
-  }
-  .y {
-    display: flex;
-    align-items: baseline;
     gap: 10px;
+    width: 100%;
+    height: 100%;
+    transition: opacity 0.2s;
+  }
+  .viewer-in.swap {
+    opacity: 0.35;
+  }
+  .viewer-in img {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    object-fit: contain;
+    object-position: top left;
+  }
+  .viewer-cap {
+    font-size: 12px;
+  }
+
+  /* Right: the archive as vertical lists. */
+  .side {
+    display: flex;
+    flex-direction: column;
+    gap: 48px;
+    min-width: 0;
+  }
+  .yr + .yr {
+    margin-top: 10px;
   }
   .yn {
-    font-size: max(20px, calc(var(--intro) * 0.8));
+    font-size: 22px;
     font-weight: var(--intro-w);
     letter-spacing: -0.02em;
-    line-height: 1;
+    margin-bottom: 8px;
   }
   .yc {
     font-size: 11px;
+    letter-spacing: 0;
   }
-  .ents {
-    font-size: 13px;
-    line-height: 1.9;
-  }
-  .lists {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 32px 48px;
-  }
-  .lists ul {
+  .vlist {
     list-style: none;
+    margin: 0;
     padding: 0;
-    margin-top: 12px;
     display: flex;
     flex-direction: column;
-    gap: 6px;
     font-size: 13px;
+    line-height: 1.35;
   }
-  .lists li {
-    align-self: flex-start;
-  }
-
-  /* Hover preview that follows the cursor. */
-  .peek {
-    position: fixed;
-    left: 0;
-    top: 0;
-    z-index: 50;
-    width: 260px;
-    pointer-events: none;
-    opacity: 0;
-    transition: opacity 0.15s;
-    background: var(--ph);
-  }
-  .peek.on {
-    opacity: 1;
-  }
-  .peek img {
+  .vlist a {
     display: block;
-    width: 100%;
-    height: auto;
-    max-height: 320px;
-    object-fit: cover;
+    padding: 4px 6px;
+    margin: 0 -6px;
+  }
+  .vlist a:hover,
+  .vlist a:focus-visible,
+  .vlist a.on {
+    background: var(--fg);
+    color: var(--bg);
+    outline: none;
   }
 
   /* ---- Quote band over a darkened photo (always white text) ---- */
@@ -463,6 +485,14 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
     outline: none;
   }
 
+  @media (max-width: 1100px) and (min-width: 861px) {
+    .essay {
+      grid-template-columns: minmax(0, 1.4fr) minmax(200px, 1fr);
+    }
+    .viewer {
+      display: none;
+    }
+  }
   @media (max-width: 860px) {
     .opener-text {
       font-size: min(calc(var(--intro) * 1.1), 22px);
@@ -476,12 +506,8 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
       max-height: none;
       overflow: visible;
     }
-    .year {
-      grid-template-columns: 1fr;
-      gap: 6px;
-    }
-    .lists {
-      grid-template-columns: 1fr;
+    .viewer {
+      display: none;
     }
     .band {
       min-height: 40vh;
