@@ -30,6 +30,9 @@ const dev = import.meta.env.DEV;
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- The site has its own light/dark themes: opt out of forced/auto dark modes. -->
+    <meta name="color-scheme" content="only light" />
+    <meta name="darkreader-lock" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <meta name="generator" content={Astro.generator} />
     <link rel="preconnect" href="https://fonts.googleapis.com" />

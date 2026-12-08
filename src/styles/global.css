@@ -25,7 +25,9 @@
   --car-gap: 14px;
   --detail-title: 44px;
 
-  color-scheme: light;
+  /* 'only' stops browsers' automatic dark mode from re-colouring the page
+     (it turned white into grey and broke the inverted hover rows). */
+  color-scheme: only light;
 }
 :root[data-theme='dark'] {
   --bg: #000000;
@@ -33,7 +35,7 @@
   --mu: #9a9a9a;
   --ln: #262626;
   --ph: #141414;
-  color-scheme: dark;
+  color-scheme: only dark;
 }
 
 :root[data-font='geist'] { --font: var(--font-geist); }
