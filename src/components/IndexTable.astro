@@ -83,9 +83,16 @@ const active = current ?? 'all';
     {
       rows.map((r) => (
         <li data-kind={r.kind}>
-          <a href={r.href} class="row">
+          <a href={r.href} class:list={['row', { feat: r.featured }]}>
             <span class="mu">{r.year}</span>
-            <span class="t">{r.title}</span>
+            {r.featured ? (
+              <span class="tc">
+                <span class="t">{r.title}</span>
+                {r.blurb && <span class="blurb mu">{r.blurb}</span>}
+              </span>
+            ) : (
+              <span class="t">{r.title}</span>
+            )}
             <span class="mu hide">
               {KIND_LABEL[r.kind]}
               {r.upcoming && ' · Upcoming'}
@@ -93,7 +100,13 @@ const active = current ?? 'all';
             <span class="mu hide">{r.place}</span>
             {r.image ? (
               <span class="th hide th-col">
-                <Image src={r.image} alt="" widths={[96, 160]} sizes="72px" loading="lazy" />
+                <Image
+                  src={r.image}
+                  alt=""
+                  widths={r.featured ? [240, 400, 640] : [96, 160]}
+                  sizes={r.featured ? '220px' : '72px'}
+                  loading="lazy"
+                />
               </span>
             ) : (
               <span class="hide" />
@@ -201,6 +214,34 @@ const active = current ?? 'all';
   .t {
     font-size: 1.15em;
   }
+
+  /* Featured entries: taller rows with a short bio and a bigger thumbnail. */
+  .row.feat {
+    grid-template-columns: 72px minmax(0, 2.2fr) 120px minmax(0, 1.3fr) 220px;
+    align-items: start;
+    padding-top: 14px;
+    padding-bottom: 14px;
+  }
+  .tc {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+  }
+  .feat .t {
+    font-size: 1.6em;
+    line-height: 1.15;
+  }
+  .blurb {
+    max-width: 52ch;
+    text-transform: none;
+    letter-spacing: 0;
+    font-size: 13px;
+    line-height: 1.55;
+  }
+  .feat .th {
+    height: 140px;
+  }
   .th {
     height: 48px;
     overflow: hidden;
@@ -219,7 +260,8 @@ const active = current ?? 'all';
     border-top: 1px solid var(--ln);
   }
   @media (max-width: 860px) {
-    .row {
+    .row,
+    .row.feat {
       grid-template-columns: 52px 1fr;
     }
     .row .hide {

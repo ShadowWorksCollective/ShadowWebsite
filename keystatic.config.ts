@@ -133,6 +133,10 @@ export default config({
           label: 'Medium',
           itemLabel: (p) => p.value,
         }),
+        location: fields.text({
+          label: 'Location (site-specific works only)',
+          description: 'Shown in the index Place column. Leave empty for touring works.',
+        }),
         featured: fields.checkbox({ label: 'Featured on home page' }),
         order: fields.integer({ label: 'Featured order (optional)' }),
         draft: fields.checkbox({ label: 'Draft (hidden from production)' }),

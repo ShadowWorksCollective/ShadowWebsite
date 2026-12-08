@@ -113,8 +113,10 @@ export interface IndexRow {
   href: string;
   title: string;
   year: number;
-  /** Event venue/city, commission client, or a work's debut venue. */
+  /** Event city/venue, or a site-specific work's location; '' otherwise. */
   place: string;
+  /** Short description, shown on featured rows in the index. */
+  blurb: string;
   image?: ImageMetadata;
   imageAlt: string;
   upcoming: boolean;
@@ -130,7 +132,6 @@ const KIND_BASE: Record<IndexKind, string> = {
   commission: '/commissions',
 };
 
-const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 function eventRow(e: Event, now: number): IndexRow {
   const d = e.data;
@@ -140,6 +141,7 @@ function eventRow(e: Event, now: number): IndexRow {
     title: d.title,
     year: d.startDate.getUTCFullYear(),
     place: d.city ?? d.venue,
+    blurb: d.shortDescription,
     image: d.poster ? entryAsset(e, d.poster) : undefined,
     imageAlt: d.posterAlt ?? '',
     upcoming: eventEndTime(e) >= now,
@@ -150,14 +152,13 @@ function eventRow(e: Event, now: number): IndexRow {
 }
 
 async function workRow(w: Work): Promise<IndexRow> {
-  const shown = await getEventsForWork(w.id);
-  const debut = shown.at(-1);
   return {
     kind: 'work',
     href: `${KIND_BASE.work}/${w.id}`,
     title: w.data.title,
     year: w.data.year,
-    place: debut ? debut.data.venue : w.data.medium.slice(0, 1).map(cap).join(''),
+    place: w.data.location ?? '',
+    blurb: w.data.shortDescription,
     image: entryAsset(w, w.data.cover),
     imageAlt: w.data.coverAlt,
     upcoming: false,
@@ -173,7 +174,8 @@ function commissionRow(c: Commission): IndexRow {
     href: `${KIND_BASE.commission}/${c.id}`,
     title: c.data.title,
     year: c.data.year,
-    place: c.data.client,
+    place: '',
+    blurb: c.data.shortDescription,
     image: entryAsset(c, c.data.cover),
     imageAlt: c.data.coverAlt,
     upcoming: false,

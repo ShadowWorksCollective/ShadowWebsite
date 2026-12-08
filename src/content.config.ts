@@ -47,6 +47,8 @@ const works = defineCollection({
     gallery: z.array(galleryItem).default([]),
     artists: z.array(z.string()).default([]),
     medium: z.array(z.string()).default([]),
+    // Only for site-specific works; shown in the index "Place" column.
+    location: opt(z.string()),
     featured: z.boolean().default(false), // homepage selection
     order: opt(z.coerce.number()), // manual ordering of featured works
     draft: z.boolean().default(false),
