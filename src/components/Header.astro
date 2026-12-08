@@ -36,7 +36,15 @@ const path = Astro.url.pathname.replace(/\/$/, '') || '/';
 </script>
 
 <style>
+  /* Sticky on every page. Its height is published as --hdr so other sticky
+     columns can sit just below it. */
   .site-header {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background: var(--bg);
+    margin: -24px calc(-1 * var(--gutter)) 0;
+    padding: 18px var(--gutter) 14px;
     display: flex;
     justify-content: space-between;
     align-items: baseline;
@@ -60,3 +68,12 @@ const path = Astro.url.pathname.replace(/\/$/, '') || '/';
   :global(:root[data-theme='dark']) .t-dark { display: none; }
   :global(:root[data-theme='dark']) .t-light { display: inline; }
 </style>
+
+<script>
+  const h = document.querySelector<HTMLElement>('.site-header');
+  if (h) {
+    const set = () => document.documentElement.style.setProperty('--hdr', `${h.offsetHeight}px`);
+    new ResizeObserver(set).observe(h);
+    set();
+  }
+</script>

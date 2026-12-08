@@ -296,8 +296,8 @@ const ratio = (m: Visual) => (m.type === 'image' ? `${m.image.width} / ${m.image
     gap: 28px;
     /* Its own scroll: stays put while the images scroll past. */
     position: sticky;
-    top: 24px;
-    max-height: calc(100dvh - 48px);
+    top: calc(var(--hdr, 0px) + 16px);
+    max-height: calc(100dvh - var(--hdr, 0px) - 32px);
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-width: thin;
@@ -426,7 +426,7 @@ const ratio = (m: Visual) => (m.type === 'image' ? `${m.image.width} / ${m.image
   }
   /* Natural mode: tall images never run taller than the screen. */
   :global(:root[data-media='natural']) .m:not(.half) .frame {
-    max-height: calc(100dvh - 48px);
+    max-height: calc(100dvh - var(--hdr, 0px) - 32px);
   }
   :global(:root[data-media='natural']) .m:not(.half) .frame :global(img) {
     object-fit: contain;

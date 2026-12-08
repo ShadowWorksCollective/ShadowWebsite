@@ -3,7 +3,7 @@ import { render } from 'astro:content';
 import { Image, getImage } from 'astro:assets';
 import type { ImageMetadata } from 'astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
-import { getAbout, getAllEvents, getIndexRows, getSettings, type IndexKind } from '../lib/queries';
+import { getAbout, getAllEvents, getIndexRows, getSettings, type IndexKind, type IndexRow } from '../lib/queries';
 import { entryAsset } from '../lib/images';
 
 const about = await getAbout();
@@ -28,63 +28,71 @@ const practices = (data?.practices ?? []).map((p) => {
   return { ...p, count, href: HREF[p.kind], noun: NOUN[p.kind][count === 1 ? 0 : 1], paras: paras(p.text) };
 });
 
-// Hover previews: a small optimised image per linked name.
-const peekCache = new Map<ImageMetadata, string>();
-const peek = async (img?: ImageMetadata) => {
-  if (!img) return undefined;
-  if (!peekCache.has(img)) peekCache.set(img, (await getImage({ src: img, width: 1000, format: 'webp' })).src);
-  return peekCache.get(img);
+// ---- Viewer data: every archive entry with its photos (cover + a few gallery images).
+const srcCache = new Map<ImageMetadata, string>();
+const src = async (img: ImageMetadata) => {
+  if (!srcCache.has(img)) srcCache.set(img, (await getImage({ src: img, width: 1000, format: 'webp' })).src);
+  return srcCache.get(img)!;
 };
-
-// Timeline: every entry grouped by year, newest year first.
-type Link = { label: string; href: string; peek?: string; alt?: string; meta?: string };
-const byYear = new Map<number, Link[]>();
+type Entry = { href: string; title: string; meta: string; featured: boolean; imgs: { s: string; a: string }[] };
+const entries: Entry[] = [];
+const entryIndex = new Map<string, number>();
 for (const r of rows) {
-  byYear.set(r.year, [
-    ...(byYear.get(r.year) ?? []),
-    { label: r.title, href: r.href, peek: await peek(r.image), alt: r.imageAlt, meta: r.dateLabel },
-  ]);
+  const pics = [
+    ...(r.image ? [{ image: r.image, alt: r.imageAlt }] : []),
+    ...r.strip.filter((m) => m.image !== r.image),
+  ];
+  entryIndex.set(r.href, entries.length);
+  entries.push({
+    href: r.href,
+    title: r.title,
+    meta: r.dateLabel,
+    featured: r.featured && pics.length > 0,
+    imgs: await Promise.all(pics.map(async (m) => ({ s: await src(m.image), a: m.alt }))),
+  });
 }
+
+// Timeline: entries grouped by year, newest first.
+type Link = { label: string; e: number; has: boolean };
+const linkFor = (r: IndexRow): Link => {
+  const e = entryIndex.get(r.href)!;
+  return { label: r.title, e, has: entries[e].imgs.length > 0 };
+};
+const byYear = new Map<number, Link[]>();
+for (const r of rows) byYear.set(r.year, [...(byYear.get(r.year) ?? []), linkFor(r)]);
 const timeline = [...byYear.entries()].sort((a, b) => b[0] - a[0]);
 
-// Worked with: unique venues and artists/crews from events. Each links to the newest
-// event naming them, preferring one with a photo so the hover preview has something to show.
+// Worked with: venues and artists/crews from events, each pointing at the newest
+// event naming them (preferring one with photos).
 const events = await getAllEvents();
-const pick = new Map<string, { kind: 'venue' | 'artist'; event: (typeof events)[number] }>();
+const pick = new Map<string, { kind: 'venue' | 'artist'; id: string; photo: boolean }>();
 for (const e of events) {
-  const names: [string, 'venue' | 'artist'][] = [
+  const photo = !!e.data.poster;
+  const names: [string | undefined, 'venue' | 'artist'][] = [
     [e.data.venue?.trim(), 'venue'],
     ...e.data.artists.map((a) => [a.trim(), 'artist'] as [string, 'artist']),
-  ].filter(([n]) => !!n) as [string, 'venue' | 'artist'][];
+  ];
   for (const [n, kind] of names) {
+    if (!n) continue;
     const key = `${kind}:${n}`;
     const cur = pick.get(key);
-    if (!cur || (!cur.event.data.poster && e.data.poster)) pick.set(key, { kind, event: e });
+    if (!cur || (!cur.photo && photo)) pick.set(key, { kind, id: e.id, photo });
   }
 }
-const listOf = async (kind: 'venue' | 'artist'): Promise<Link[]> => {
-  const out: Link[] = [];
-  for (const [key, v] of pick) {
-    if (v.kind !== kind) continue;
-    const img = v.event.data.poster ? entryAsset(v.event, v.event.data.poster) : undefined;
-    out.push({
-      label: key.slice(kind.length + 1),
-      href: `/events/${v.event.id}`,
-      peek: await peek(img),
-      alt: v.event.data.posterAlt ?? '',
-      meta: v.event.data.title,
-    });
-  }
-  return out.sort((a, b) => a.label.localeCompare(b.label));
-};
-const venueList = await listOf('venue');
-const artistList = await listOf('artist');
+const listOf = (kind: 'venue' | 'artist'): (Link & { href: string })[] =>
+  [...pick.entries()]
+    .filter(([, v]) => v.kind === kind)
+    .map(([key, v]) => {
+      const href = `/events/${v.id}`;
+      const e = entryIndex.get(href) ?? -1;
+      return { label: key.slice(kind.length + 1), e, href, has: e >= 0 && entries[e].imgs.length > 0 };
+    })
+    .sort((a, b) => a.label.localeCompare(b.label));
+const venueList = listOf('venue');
+const artistList = listOf('artist');
 
-// What the middle viewer shows before anything is hovered: the first featured entry with a photo.
-const firstFeatured = rows.find((r) => r.featured && r.image) ?? rows.find((r) => r.image);
-const initial = firstFeatured
-  ? { src: await peek(firstFeatured.image), alt: firstFeatured.imageAlt, label: firstFeatured.title, meta: firstFeatured.dateLabel, href: firstFeatured.href }
-  : undefined;
+const start = Math.max(0, entries.findIndex((e) => e.featured));
+const first = entries[start];
 
 // One featured photo behind the quote.
 const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event') ?? rows.find((r) => r.image);
@@ -93,10 +101,10 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
 <BaseLayout title={title} description={data?.intro} image={image}>
   <h1 class="visually-hidden">{title}</h1>
 
-  {data?.intro && <p class="opener-text">{data.intro}</p>}
-
   <section class="essay">
+    <!-- Left: moves with the page scroll. -->
     <div class="essay-text">
+      {data?.intro && <p class="opener-text">{data.intro}</p>}
       {
         Content && (
           <div class="blk">
@@ -113,7 +121,7 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
               {data.pillars.map((p, i) => (
                 <li>
                   <h3><span class="mu">{num(i)}</span> {p.title}</h3>
-                  <p class="mu">{p.text}</p>
+                  <p>{p.text}</p>
                 </li>
               ))}
             </ol>
@@ -127,7 +135,7 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
             {practices.map((p) => (
               <article>
                 <h3><a href={p.href} class="hl">{p.title}</a></h3>
-                {p.paras.map((t) => <p class="mu">{t}</p>)}
+                {p.paras.map((t) => <p>{t}</p>)}
                 <a href={p.href} class="hl more">See all {p.count} {p.noun} →</a>
               </article>
             ))}
@@ -136,20 +144,27 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
       }
     </div>
 
-    <div class="viewer" aria-hidden="true">
+    <!-- Middle: its own pane. Photos of the selected entry, slowly auto-scrolling. -->
+    <div class="pane viewer" data-viewer>
       {
-        initial?.src && (
-          <a href={initial.href} class="viewer-in" tabindex="-1" data-viewer>
-            <img src={initial.src} alt={initial.alt} />
-            <span class="viewer-cap">
-              <span data-v-label>{initial.label}</span> <span class="mu" data-v-meta>– {initial.meta}</span>
-            </span>
-          </a>
+        first && (
+          <>
+            <a href={first.href} class="v-cap" data-v-link>
+              <span data-v-title>{first.title}</span> <span class="mu" data-v-meta>– {first.meta}</span>
+              <span class="v-open">open →</span>
+            </a>
+            <div class="v-stack" data-v-stack>
+              {first.imgs.map((m) => (
+                <img src={m.s} alt={m.a} loading="lazy" decoding="async" />
+              ))}
+            </div>
+          </>
         )
       }
     </div>
 
-    <nav class="side" aria-label="Archive overview">
+    <!-- Right: its own pane. The archive as a list; hovering picks what the middle shows. -->
+    <nav class="pane side" aria-label="Archive overview" data-side>
       {
         timeline.length > 0 && (
           <section class="blk">
@@ -160,7 +175,9 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
                 <ul class="vlist">
                   {links.map((l) => (
                     <li>
-                      <a href={l.href} data-peek={l.peek} data-alt={l.alt} data-meta={l.meta}>{l.label}</a>
+                      <a href={entries[l.e].href} data-e={l.e} class:list={[{ nopic: !l.has, on: l.e === start }]}>
+                        {l.label}
+                      </a>
                     </li>
                   ))}
                 </ul>
@@ -170,25 +187,27 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
         )
       }
       {
-        [
-          ['Venues', venueList],
-          ['Artists + crews', artistList],
-        ].map(([label, list]) =>
-          (list as Link[]).length > 0 && (
-            <section class="blk">
-              <h2 class="label">
-                {label === 'Venues' ? 'Worked with · venues' : 'Worked with · artists + crews'}{' '}
-                <span class="mu">({(list as Link[]).length})</span>
-              </h2>
-              <ul class="vlist">
-                {(list as Link[]).map((l) => (
-                  <li>
-                    <a href={l.href} data-peek={l.peek} data-alt={l.alt} data-meta={l.meta}>{l.label}</a>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ),
+        (
+          [
+            ['Worked with · venues', venueList],
+            ['Worked with · artists + crews', artistList],
+          ] as const
+        ).map(
+          ([label, list]) =>
+            list.length > 0 && (
+              <section class="blk">
+                <h2 class="label">
+                  {label} <span class="mu">({list.length})</span>
+                </h2>
+                <ul class="vlist">
+                  {list.map((l) => (
+                    <li>
+                      <a href={l.href} data-e={l.e} class:list={[{ nopic: !l.has }]}>{l.label}</a>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ),
         )
       }
     </nav>
@@ -213,45 +232,134 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
     {settings.contactEmail && <a href={`mailto:${settings.contactEmail}`} class="hl mu">{settings.contactEmail}</a>}
   </section>
 
+  <script type="application/json" id="about-entries" set:html={JSON.stringify({ entries, start })} />
 </BaseLayout>
 
 <script>
-  // Hovering (or focusing) a name in the right-hand list loads its photo into the middle column.
-  const viewer = document.querySelector<HTMLAnchorElement>('[data-viewer]');
-  if (viewer) {
-    const img = viewer.querySelector('img')!;
-    const label = viewer.querySelector<HTMLElement>('[data-v-label]')!;
-    const meta = viewer.querySelector<HTMLElement>('[data-v-meta]')!;
-    let current: HTMLElement | null = null;
-    const show = (a: HTMLAnchorElement) => {
-      if (a === current || !a.dataset.peek) return;
-      current?.classList.remove('on');
-      current = a;
-      a.classList.add('on');
+  /*
+   * Middle + right panes.
+   * - Hovering / focusing a name on the right shows that entry's photos in the middle.
+   * - Left alone, the middle pane slowly scrolls down its photos; at the end it moves on
+   *   to the next featured entry (and the right pane follows it).
+   * - Any interaction with either pane (hover, wheel, touch, keyboard) pauses this;
+   *   it resumes a few seconds after the pointer leaves.
+   */
+  type Entry = { href: string; title: string; meta: string; featured: boolean; imgs: { s: string; a: string }[] };
+  const json = document.getElementById('about-entries');
+  const viewer = document.querySelector<HTMLElement>('[data-viewer]');
+  const side = document.querySelector<HTMLElement>('[data-side]');
+  if (json && viewer && side) {
+    const { entries, start } = JSON.parse(json.textContent!) as { entries: Entry[]; start: number };
+    const stack = viewer.querySelector<HTMLElement>('[data-v-stack]')!;
+    const vLink = viewer.querySelector<HTMLAnchorElement>('[data-v-link]')!;
+    const vTitle = viewer.querySelector<HTMLElement>('[data-v-title]')!;
+    const vMeta = viewer.querySelector<HTMLElement>('[data-v-meta]')!;
+    const links = Array.from(side.querySelectorAll<HTMLAnchorElement>('a[data-e]'));
+    // Timeline order of featured entries, for the auto-cycle.
+    const order = links.map((a) => Number(a.dataset.e)).filter((e, i, all) => e >= 0 && all.indexOf(e) === i);
+    const featured = order.filter((e) => entries[e].featured);
+
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+    const SPEED = 22; // px per second
+    const DWELL = 2500; // ms at the bottom (or on a single photo) before moving on
+    const RESUME = 3500; // ms after the last interaction before auto-play resumes
+
+    let cur = start;
+    let pos = 0;
+    let atEndSince = 0;
+    let shownAt = performance.now();
+    let inside = false;
+    let lastTouch = 0;
+    let last = performance.now();
+
+    const show = (e: number, auto = false) => {
+      const entry = entries[e];
+      if (!entry || !entry.imgs.length || e === cur) return;
+      cur = e;
+      links.forEach((a) => a.classList.toggle('on', Number(a.dataset.e) === e));
       viewer.classList.add('swap');
-      const next = new Image();
-      next.src = a.dataset.peek;
-      next.decode().catch(() => {}).finally(() => {
-        if (current !== a) return;
-        img.src = a.dataset.peek!;
-        img.alt = a.dataset.alt ?? '';
-        viewer.href = a.href;
-        label.textContent = a.textContent;
-        meta.textContent = a.dataset.meta && a.dataset.meta !== a.textContent ? `– ${a.dataset.meta}` : '';
+      const imgs = entry.imgs.map((m, i) => {
+        const img = new Image();
+        img.src = m.s;
+        img.alt = m.a;
+        img.decoding = 'async';
+        if (i > 1) img.loading = 'lazy';
+        return img;
+      });
+      (imgs[0].decode?.() ?? Promise.resolve()).catch(() => {}).finally(() => {
+        if (cur !== e) return;
+        stack.replaceChildren(...imgs);
+        vLink.href = entry.href;
+        vTitle.textContent = entry.title;
+        vMeta.textContent = `– ${entry.meta}`;
+        viewer.scrollTop = 0;
+        pos = 0;
+        atEndSince = 0;
+        shownAt = performance.now();
         viewer.classList.remove('swap');
       });
+      if (auto) {
+        // Keep the auto-picked name in view inside the right pane (never scrolls the page).
+        const a = links.find((l) => Number(l.dataset.e) === e);
+        if (a) {
+          const top = a.offsetTop - side.clientHeight / 3;
+          side.scrollTo({ top, behavior: reduce.matches ? 'auto' : 'smooth' });
+        }
+      }
     };
-    document.querySelectorAll<HTMLAnchorElement>('.side a[data-peek]').forEach((a) => {
-      a.addEventListener('pointerenter', () => show(a));
-      a.addEventListener('focus', () => show(a));
+
+    const nextFeatured = () => {
+      if (!featured.length) return;
+      const at = order.indexOf(cur);
+      const after = featured.find((e) => order.indexOf(e) > at);
+      show(after ?? featured[0], true);
+    };
+
+    links.forEach((a) => {
+      const e = Number(a.dataset.e);
+      a.addEventListener('pointerenter', () => show(e));
+      a.addEventListener('focus', () => show(e));
     });
+    for (const pane of [viewer, side]) {
+      pane.addEventListener('pointerenter', () => (inside = true));
+      pane.addEventListener('pointerleave', () => {
+        inside = false;
+        lastTouch = performance.now();
+      });
+      for (const ev of ['wheel', 'touchstart', 'keydown', 'focusin']) {
+        pane.addEventListener(ev, () => (lastTouch = performance.now()), { passive: true });
+      }
+    }
+
+    const tick = (now: number) => {
+      const dt = Math.min(64, now - last);
+      last = now;
+      const visible = viewer.offsetParent !== null;
+      const idle = !inside && now - lastTouch > RESUME;
+      if (visible && idle && !reduce.matches) {
+        const max = viewer.scrollHeight - viewer.clientHeight;
+        if (max > 2 && pos < max - 1) {
+          if (now - shownAt > 1200) {
+            pos = Math.min(max, Math.max(pos, viewer.scrollTop) + (SPEED * dt) / 1000);
+            viewer.scrollTop = pos;
+          }
+        } else {
+          atEndSince ||= now;
+          if (now - atEndSince > (max > 2 ? DWELL : DWELL * 2)) nextFeatured();
+        }
+      } else {
+        pos = viewer.scrollTop;
+        atEndSince = 0;
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
   }
 </script>
 
 <style>
   .opener-text {
     margin: 0;
-    max-width: 26ch;
     font-size: calc(var(--intro) * 1.1);
     font-weight: var(--intro-w);
     line-height: 1.2;
@@ -259,27 +367,41 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
     text-wrap: balance;
   }
 
-  /* ---- Three columns: text | photo viewer | archive list ----
-     One page scroll: only the photo viewer stays put. */
+  /* ---- Three columns ----
+     Left: normal page flow (the page scroll moves it, then the sections below).
+     Middle + right: panes pinned under the header, each with its own scroll. */
   .essay {
+    --pane-top: calc(var(--hdr, 0px) + 16px);
+    --pane-h: calc(100dvh - var(--hdr, 0px) - 32px);
     display: grid;
-    /* Text column grows with the window (about 30% of it), within sensible limits. */
     grid-template-columns: clamp(320px, 32vw, 620px) minmax(0, 1fr) minmax(200px, 260px);
-    gap: 64px;
+    gap: 56px;
     align-items: start;
   }
   .essay-text {
     display: flex;
     flex-direction: column;
     gap: 64px;
+    min-width: 0;
   }
   .blk {
     display: flex;
     flex-direction: column;
     gap: 20px;
   }
+  .pane {
+    position: sticky;
+    top: var(--pane-top);
+    height: var(--pane-h);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--ln) transparent;
+    /* Soft fade at the bottom edge hints there is more to scroll. */
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 48px), transparent);
+  }
 
-  /* Long-form copy: site mono, normal case, generous leading for easy reading. */
+  /* Long-form copy: site mono, normal case, generous leading. */
   .essay-text .prose,
   .pillars p,
   .do p {
@@ -336,38 +458,56 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
     margin-top: 6px;
   }
 
-  /* Middle: sticky photo viewer, caption directly under the photo. */
+  /* ---- Middle: photo pane ---- */
   .viewer {
+    scrollbar-width: none;
+    transition: opacity 0.25s;
+  }
+  .viewer::-webkit-scrollbar {
+    display: none;
+  }
+  .viewer.swap {
+    opacity: 0.3;
+  }
+  .v-cap {
     position: sticky;
-    top: 24px;
-  }
-  .viewer-in {
+    top: 0;
+    z-index: 1;
     display: flex;
-    flex-direction: column;
-    align-items: flex-end; /* photo sits flush against the timeline list */
-    gap: 10px;
-    transition: opacity 0.2s;
-  }
-  .viewer-in.swap {
-    opacity: 0.35;
-  }
-  .viewer-in img {
-    display: block;
-    max-width: 100%;
-    max-height: calc(100vh - 100px);
-    width: auto;
-    height: auto;
-  }
-  .viewer-cap {
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 0.6ch;
+    padding: 0 0 10px;
+    background: var(--bg);
     font-size: 12px;
   }
+  .v-open {
+    margin-left: auto;
+  }
+  .v-cap:hover .v-open,
+  .v-cap:focus-visible .v-open {
+    background: var(--fg);
+    color: var(--bg);
+  }
+  .v-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-bottom: 48px;
+  }
+  .v-stack :global(img) {
+    display: block;
+    width: 100%;
+    height: auto;
+    background: var(--ph);
+  }
 
-  /* Right: the archive as vertical lists. */
+  /* ---- Right: archive list pane ---- */
   .side {
     display: flex;
     flex-direction: column;
     gap: 48px;
-    min-width: 0;
+    padding: 0 8px 48px 6px;
   }
   .yr + .yr {
     margin-top: 10px;
@@ -395,6 +535,9 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
     display: block;
     padding: 4px 6px;
     margin: 0 -6px;
+  }
+  .vlist a.nopic {
+    color: var(--mu);
   }
   .vlist a:hover,
   .vlist a:focus-visible,
@@ -495,10 +638,11 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
       grid-template-columns: minmax(0, 1fr);
       gap: 40px;
     }
-    .essay-text {
+    .pane {
       position: static;
-      max-height: none;
+      height: auto;
       overflow: visible;
+      mask-image: none;
     }
     .viewer {
       display: none;
