@@ -77,6 +77,7 @@ const { items } = Astro.props;
     let drag: { x: number; s: number; moved: boolean } | null = null;
     let suppressClick = false;
     let last = performance.now();
+    let vel = 0; // share of full auto speed (0..1): eases in and out instead of jumping
 
     // Clone the set until one set + the viewport fits, so wrapping is invisible.
     const build = () => {
@@ -113,17 +114,23 @@ const { items } = Astro.props;
       last = now;
       const speed = (window as unknown as { __sw?: SW }).__sw?.tweaks.carouselSpeed ?? 0.5;
       const auto = !stopped && !reduce.matches && !hover && !drag && Date.now() > idle && speed > 0;
-      if (auto) {
-        pos += (speed * dt) / 16.67;
+      const target = auto ? 1 : 0;
+      vel += (target - vel) * (1 - Math.exp(-dt / (target > vel ? 900 : 300)));
+      if (drag || stopped || (target === 0 && vel < 0.01)) vel = 0;
+      // Moved by hand (wheel, arrows): carry on from there.
+      if (Math.abs(el.scrollLeft - pos) > 1) pos = el.scrollLeft;
+      if (vel > 0) {
+        pos += (speed * vel * dt) / 16.67;
         el.scrollLeft = pos;
-      } else {
-        pos = el.scrollLeft;
       }
       wrap();
       requestAnimationFrame(tick);
     };
 
-    const pause = (ms: number) => (idle = Date.now() + ms);
+    const pause = (ms: number) => {
+      idle = Date.now() + ms;
+      vel = 0; // a hand on the strip stops it at once; it eases back in later
+    };
 
     root.addEventListener('pointerenter', (e) => e.pointerType === 'mouse' && (hover = true));
     root.addEventListener('pointerleave', () => (hover = false));

@@ -3,7 +3,7 @@ import { render } from 'astro:content';
 import { Image, getImage } from 'astro:assets';
 import type { ImageMetadata } from 'astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
-import { getAbout, getAllEvents, getIndexRows, getSettings, type IndexKind, type IndexRow } from '../lib/queries';
+import { getAbout, getAllEvents, getFeaturedRows, getIndexRows, getSettings, type IndexKind, type IndexRow } from '../lib/queries';
 import { entryAsset } from '../lib/images';
 
 const about = await getAbout();
@@ -91,7 +91,9 @@ const listOf = (kind: 'venue' | 'artist'): (Link & { href: string })[] =>
 const venueList = listOf('venue');
 const artistList = listOf('artist');
 
-const start = Math.max(0, entries.findIndex((e) => e.featured));
+// Featured: same order as the homepage carousel; also the auto-play order.
+const featuredLinks = (await getFeaturedRows()).map(linkFor).filter((l) => entries[l.e].featured);
+const start = featuredLinks[0]?.e ?? Math.max(0, entries.findIndex((e) => e.featured));
 const first = entries[start];
 
 // One featured photo behind the quote.
@@ -165,6 +167,22 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
 
     <!-- Right: its own pane. The archive as a list; hovering picks what the middle shows. -->
     <nav class="pane side" aria-label="Archive overview" data-side>
+      {
+        featuredLinks.length > 0 && (
+          <section class="blk">
+            <h2 class="label">Featured works</h2>
+            <ul class="vlist">
+              {featuredLinks.map((l) => (
+                <li>
+                  <a href={entries[l.e].href} data-e={l.e} class:list={[{ on: l.e === start }]}>
+                    {l.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )
+      }
       {
         timeline.length > 0 && (
           <section class="blk">
@@ -266,6 +284,7 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
 
     let cur = start;
     let pos = 0;
+    let vel = 0; // current auto-scroll speed, px/s
     let atEndSince = 0;
     let shownAt = performance.now();
     let inside = false;
@@ -300,6 +319,7 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
         vMeta.textContent = `– ${entry.meta}`;
         viewer.scrollTop = 0;
         pos = 0;
+        vel = 0;
         atEndSince = 0;
         shownAt = performance.now();
         viewer.classList.remove('swap');
@@ -338,26 +358,34 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
       }
     }
 
+    // Speed eases up to SPEED (and back down when paused or near the bottom),
+    // rather than starting and stopping dead.
+    const EASE_IN = 900; // ms time constant speeding up
+    const EASE_OUT = 300; // ms time constant slowing down
     const tick = (now: number) => {
       const dt = Math.min(64, now - last);
       last = now;
       const visible = viewer.offsetParent !== null;
       const idle = !inside && now - lastTouch > RESUME;
-      if (swapping) {
-        // wait for the crossfade to finish
-      } else if (visible && idle && !reduce.matches) {
-        const max = viewer.scrollHeight - viewer.clientHeight;
-        if (max > 2 && pos < max - 1) {
-          if (now - shownAt > 1200) {
-            pos = Math.min(max, Math.max(pos, viewer.scrollTop) + (SPEED * dt) / 1000);
-            viewer.scrollTop = pos;
-          }
-        } else {
-          atEndSince ||= now;
-          if (now - atEndSince > (max > 2 ? DWELL : DWELL * 2)) nextFeatured();
-        }
-      } else {
-        pos = viewer.scrollTop;
+      const running = !swapping && visible && idle && !reduce.matches;
+      const max = viewer.scrollHeight - viewer.clientHeight;
+      // Someone scrolled the pane by hand: carry on from there.
+      if (Math.abs(viewer.scrollTop - Math.round(pos)) > 1) pos = viewer.scrollTop;
+      const rem = max - pos;
+      let target = 0;
+      if (running && max > 2 && rem > 0.5 && now - shownAt > 1200) {
+        target = SPEED * Math.max(0.25, Math.min(1, rem / 30));
+      }
+      vel += (target - vel) * (1 - Math.exp(-dt / (target > vel ? EASE_IN : EASE_OUT)));
+      if (target === 0 && vel < 0.3) vel = 0;
+      if (vel > 0 && !swapping) {
+        pos = Math.min(max, pos + (vel * dt) / 1000);
+        viewer.scrollTop = pos;
+      }
+      if (running && (max <= 2 || rem <= 0.5)) {
+        atEndSince ||= now;
+        if (now - atEndSince > (max > 2 ? DWELL : DWELL * 2)) nextFeatured();
+      } else if (!swapping) {
         atEndSince = 0;
       }
       requestAnimationFrame(tick);
@@ -485,6 +513,10 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
   /* ---- Middle: photo pane ---- */
   .viewer {
     scrollbar-width: none;
+    /* Only as wide as the photos: the empty space to its left belongs to the page,
+       so the wheel there scrolls the page (and the left text), not the photos. */
+    justify-self: end;
+    width: min(100%, 30vw);
   }
   .viewer::-webkit-scrollbar {
     display: none;
@@ -520,8 +552,6 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
     padding: 0 0 10px;
     background: var(--bg);
     font-size: clamp(12px, 0.2vw + 9px, 15px);
-    margin-left: auto;
-    max-width: 30vw;
   }
   .v-open {
     margin-left: auto;
@@ -544,7 +574,6 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
   .v-stack :global(img) {
     display: block;
     width: 100%;
-    max-width: 30vw;
     height: auto;
     background: var(--ph);
   }
