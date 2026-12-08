@@ -75,15 +75,32 @@ const num = (i: number) => String(i + 1).padStart(2, '0');
     const radios = [...form.querySelectorAll<HTMLInputElement>('input[name=topic]')];
     t.value = String(Date.now());
 
-    // Fill the message with the picked type's questions, unless the visitor
-    // has already written something of their own.
-    let filled = '';
+    // Fill the message with the picked type's questions. If the visitor has
+    // only answered the previous type's questions, swap to the new ones, keeping
+    // every answer they gave. Free writing is never touched.
+    const lines = (p?: string) => (p ?? '').split('\n').map((l) => l.trim()).filter(Boolean);
+    // Every question of every type, longest first, to recognise answered lines.
+    const all = [...new Set(radios.flatMap((x) => lines(x.dataset.prompt)))].sort((a, b) => b.length - a.length);
     const fill = () => {
       const r = radios.find((x) => x.checked);
       if (!r) return;
-      if (message.value.trim() && message.value !== filled) return;
-      filled = r.dataset.prompt ? r.dataset.prompt + '\n' : '';
-      message.value = filled;
+      const next = lines(r.dataset.prompt);
+      const current = lines(message.value);
+      const label = (l: string) => all.find((q) => l.startsWith(q));
+      if (current.every(label)) {
+        const answers = new Map(current.map((l) => [label(l)!, l]));
+        // Answered questions the new type doesn't ask are kept underneath.
+        const kept = current.filter((l) => l !== label(l) && !next.includes(label(l)!));
+        const out = [...next.map((q) => answers.get(q) ?? q), ...kept];
+        message.value = out.length ? out.join('\n') + '\n' : '';
+      }
+      // The plain email link (data-mail-follow) starts an email of this type too.
+      const subject = r.value;
+      const body = `Hi ShadowWorks,\n\n${next.length ? next.join('\n') + '\n\n' : ''}`;
+      document.querySelectorAll<HTMLAnchorElement>('a[data-mail-follow]').forEach((a) => {
+        const to = a.href.replace(/^mailto:/, '').split('?')[0];
+        a.href = `mailto:${to}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+      });
     };
     radios.forEach((r) => r.addEventListener('change', fill));
     fill();
@@ -99,7 +116,7 @@ const num = (i: number) => String(i + 1).padStart(2, '0');
         const data = await res.json().catch(() => ({}));
         if (res.ok && data.ok) {
           form.reset();
-          filled = '';
+          message.value = '';
           fill();
           t.value = String(Date.now());
           status.textContent = 'Thanks, your message is on its way. We will get back to you soon.';

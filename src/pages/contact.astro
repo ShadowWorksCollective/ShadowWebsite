@@ -24,7 +24,7 @@ const pretty = (u: string) => u.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$
             <div>
               <dt>Email</dt>
               <dd class="mail">
-                <a href={`mailto:${s.contactEmail}`} class="hl big">{s.contactEmail}</a>
+                <a href={`mailto:${s.contactEmail}`} class="hl big" data-mail-follow>{s.contactEmail}</a>
                 <button type="button" class="hl copy" data-copy={s.contactEmail}>Copy</button>
               </dd>
             </div>
