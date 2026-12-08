@@ -1,0 +1,428 @@
+---
+import { render } from 'astro:content';
+import { Image } from 'astro:assets';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getAbout, getAllEvents, getIndexRows, getSettings, type IndexKind } from '../../lib/queries';
+import { entryAsset } from '../../lib/images';
+
+const about = await getAbout();
+const data = about?.data;
+const Content = about ? (await render(about)).Content : null;
+const title = data?.title ?? 'About';
+const settings = (await getSettings()).data;
+const image = about ? entryAsset(about, data?.image ?? 'image.jpg') : undefined;
+
+const HREF: Record<IndexKind, string> = { work: '/works', event: '/events', commission: '/commissions' };
+const NOUN: Record<IndexKind, [string, string]> = {
+  work: ['work', 'works'],
+  event: ['event', 'events'],
+  commission: ['commission', 'commissions'],
+};
+const paras = (s: string) => s.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+const firstSentence = (s: string) => (s.replace(/\s+/g, ' ').match(/^.*?[.!?](?=\s|$)/)?.[0] ?? s);
+const num = (i: number) => String(i + 1).padStart(2, '0');
+
+const allRows = await getIndexRows();
+const practices = (data?.practices ?? []).map((p) => {
+  const count = allRows.filter((r) => r.kind === p.kind).length;
+  return { ...p, count, href: HREF[p.kind], noun: NOUN[p.kind][count === 1 ? 0 : 1], paras: paras(p.text), lead: firstSentence(p.text) };
+});
+
+// Timeline: every entry grouped by year, newest year first.
+const byYear = new Map<number, typeof allRows>();
+for (const r of allRows) byYear.set(r.year, [...(byYear.get(r.year) ?? []), r]);
+const timeline = [...byYear.entries()].sort((a, b) => b[0] - a[0]);
+
+// Worked with: unique venues and artists/crews from events, each linked to the first event naming them.
+const events = await getAllEvents();
+const venues = new Map<string, string>();
+const artists = new Map<string, string>();
+for (const e of events) {
+  const href = `/events/${e.id}`;
+  const v = e.data.venue?.trim();
+  if (v && !venues.has(v)) venues.set(v, href);
+  for (const a of e.data.artists) {
+    const n = a.trim();
+    if (n && !artists.has(n)) artists.set(n, href);
+  }
+}
+const byName = (a: [string, string], b: [string, string]) => a[0].localeCompare(b[0]);
+const venueList = [...venues.entries()].sort(byName);
+const artistList = [...artists.entries()].sort(byName);
+
+const chapters = [
+  { id: 'who', label: 'who we are', show: !!Content },
+  { id: 'approach', label: 'approach', show: !!data && (data.pillars.length > 0 || !!data.quote) },
+  { id: 'do', label: 'what we do', show: practices.length > 0 },
+  { id: 'timeline', label: 'timeline', show: timeline.length > 0 },
+  { id: 'with', label: 'worked with', show: venueList.length + artistList.length > 0 },
+].filter((c) => c.show);
+const n = (id: string) => num(['who', 'approach', 'do', 'timeline', 'with'].indexOf(id));
+---
+
+<BaseLayout title={title} description={data?.intro} image={image}>
+  <header class="top">
+    <h1 class="visually-hidden">{title}</h1>
+    {data?.intro && <p class="lede">{data.intro}</p>}
+  </header>
+
+  <nav class="chapters" aria-label="Chapters">
+    {chapters.map((c) => (
+      <a href={`#${c.id}`} class="hl" data-ch={c.id}><span class="mu">{n(c.id)}</span> {c.label}</a>
+    ))}
+  </nav>
+
+  {
+    Content && (
+      <section id="who" class="chapter">
+        <h2 class="label">{n('who')} who we are</h2>
+        <div class="two">
+          <div class="prose who"><Content /></div>
+          {image && (
+            <figure class="pic">
+              <div class="frame">
+                <Image src={image} alt={data?.imageAlt ?? ''} widths={[600, 900, 1400]} sizes="(min-width: 860px) 45vw, 100vw" loading="eager" />
+              </div>
+              {data?.imageCaption && <figcaption class="mu">{data.imageCaption}</figcaption>}
+            </figure>
+          )}
+        </div>
+      </section>
+    )
+  }
+
+  {
+    data && (data.pillars.length > 0 || data.quote) && (
+      <section id="approach" class="chapter">
+        <h2 class="label">{n('approach')} approach</h2>
+        {data.pillars.length > 0 && (
+          <ol class="pillars">
+            {data.pillars.map((p, i) => (
+              <li>
+                <span class="big">{num(i)}</span>
+                <h3>{p.title}</h3>
+                <p class="mu">{p.text}</p>
+              </li>
+            ))}
+          </ol>
+        )}
+        {data.quote && (
+          <figure class="pull">
+            {data.quoteTitle && <figcaption class="label">{data.quoteTitle}</figcaption>}
+            <blockquote>{data.quote}</blockquote>
+          </figure>
+        )}
+      </section>
+    )
+  }
+
+  {
+    practices.length > 0 && (
+      <section id="do" class="chapter">
+        <h2 class="label">{n('do')} what we do</h2>
+        <div class="rows">
+          {practices.map((p, i) => (
+            <details class="row">
+              <summary>
+                <span class="mu pn">{num(i)}</span>
+                <span class="rt">
+                  <span class="rh">{p.title}</span>
+                  <span class="rl mu">{p.lead}</span>
+                </span>
+                <span class="tog mu" aria-hidden="true"></span>
+              </summary>
+              <div class="body">
+                <div class="inner">
+                  <div class="prose">{p.paras.map((t) => <p>{t}</p>)}</div>
+                  <a href={p.href} class="hl">see all {p.count} {p.noun} →</a>
+                </div>
+              </div>
+            </details>
+          ))}
+        </div>
+      </section>
+    )
+  }
+
+  {
+    timeline.length > 0 && (
+      <section id="timeline" class="chapter">
+        <h2 class="label">{n('timeline')} timeline</h2>
+        <div class="years">
+          {timeline.map(([year, rows]) => (
+            <div class="year">
+              <div class="y">
+                <span class="yn">{year}</span>
+                <span class="mu yc">{rows.length}</span>
+              </div>
+              <p class="ents">
+                {rows.map((r, i) => (
+                  <>
+                    <a href={r.href} class="hl">{r.title}</a>
+                    {i < rows.length - 1 && <span class="mu"> · </span>}
+                  </>
+                ))}
+              </p>
+            </div>
+          ))}
+        </div>
+      </section>
+    )
+  }
+
+  {
+    venueList.length + artistList.length > 0 && (
+      <section id="with" class="chapter">
+        <h2 class="label">{n('with')} worked with</h2>
+        <div class="lists">
+          {venueList.length > 0 && (
+            <div>
+              <h3 class="label">venues <span>({venueList.length})</span></h3>
+              <ul>
+                {venueList.map(([name, href]) => <li><a href={href} class="hl">{name}</a></li>)}
+              </ul>
+            </div>
+          )}
+          {artistList.length > 0 && (
+            <div>
+              <h3 class="label">artists + crews <span>({artistList.length})</span></h3>
+              <ul>
+                {artistList.map(([name, href]) => <li><a href={href} class="hl">{name}</a></li>)}
+              </ul>
+            </div>
+          )}
+        </div>
+      </section>
+    )
+  }
+
+  <section class="cta">
+    <a href="/contact" class="cta-link">work with us →</a>
+    {settings.contactEmail && <a href={`mailto:${settings.contactEmail}`} class="hl mu">{settings.contactEmail}</a>}
+  </section>
+</BaseLayout>
+
+<script>
+  const links = [...document.querySelectorAll<HTMLAnchorElement>('.chapters a')];
+  const secs = links.map((a) => document.getElementById(a.dataset.ch!)).filter(Boolean) as HTMLElement[];
+  const set = (id: string) =>
+    links.forEach((a) => (a.dataset.ch === id ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')));
+  if ('IntersectionObserver' in window && secs.length) {
+    const io = new IntersectionObserver(
+      (es) => {
+        const hit = es.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
+        if (hit) set(hit.target.id);
+      },
+      { rootMargin: '-20% 0px -70% 0px' },
+    );
+    secs.forEach((s) => io.observe(s));
+  }
+</script>
+
+<style>
+  .lede {
+    font-size: calc(var(--intro) * 1.25);
+    font-weight: var(--intro-w);
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    max-width: 26ch;
+    text-wrap: balance;
+  }
+
+  .chapters {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    display: flex;
+    gap: 6px 24px;
+    overflow-x: auto;
+    white-space: nowrap;
+    background: var(--bg);
+    border-top: 1px solid var(--fg);
+    border-bottom: 1px solid var(--ln);
+    padding: 10px 0;
+    margin-top: -32px;
+    font-size: 12px;
+    scrollbar-width: none;
+  }
+  .chapters::-webkit-scrollbar { display: none; }
+  .chapters a { flex: none; }
+  .chapters a[aria-current='true'] {
+    background: var(--fg);
+    color: var(--bg);
+  }
+  .chapters a[aria-current='true'] .mu { color: inherit; }
+
+  .chapter {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    border-top: 1px solid var(--fg);
+    padding-top: 14px;
+    scroll-margin-top: 56px;
+  }
+
+  .two {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 24px 48px;
+    align-items: start;
+  }
+  .who { font-size: 16px; line-height: 1.65; }
+  .frame { aspect-ratio: 4 / 5; overflow: hidden; background: var(--ph); }
+  .frame :global(img) { width: 100%; height: 100%; object-fit: cover; }
+  .pic { display: flex; flex-direction: column; gap: 8px; }
+  .pic figcaption { font-size: 11px; }
+
+  .pillars {
+    list-style: none;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 32px 40px;
+  }
+  .pillars li { display: flex; flex-direction: column; gap: 10px; }
+  .big {
+    font-size: clamp(48px, 8vw, 120px);
+    font-weight: var(--intro-w);
+    line-height: 0.9;
+    letter-spacing: -0.04em;
+  }
+  .pillars h3 {
+    font-size: max(18px, calc(var(--intro) * 0.6));
+    font-weight: var(--intro-w);
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+  }
+  .pillars p { text-transform: none; letter-spacing: 0; font-size: 14px; line-height: 1.6; max-width: 42ch; }
+
+  .pull {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    border-top: 1px solid var(--ln);
+    padding-top: 20px;
+  }
+  .pull blockquote {
+    margin: 0;
+    font-style: italic;
+    font-size: max(18px, calc(var(--intro) * 0.8));
+    font-weight: var(--intro-w);
+    line-height: 1.4;
+    max-width: 46ch;
+    text-transform: none;
+    letter-spacing: -0.005em;
+    text-wrap: pretty;
+  }
+
+  .rows { display: flex; flex-direction: column; }
+  .row { border-top: 1px solid var(--ln); }
+  .row:first-child { border-top: 0; }
+  .row summary {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr) 24px;
+    gap: 16px;
+    align-items: baseline;
+    padding: 18px 0;
+    cursor: pointer;
+    list-style: none;
+  }
+  .row summary::-webkit-details-marker { display: none; }
+  .row summary:hover .rh,
+  .row summary:focus-visible .rh { background: var(--fg); color: var(--bg); }
+  .pn { font-size: 11px; }
+  .rt { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .rh {
+    align-self: flex-start;
+    font-size: max(18px, calc(var(--intro) * 0.6));
+    font-weight: var(--intro-w);
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+    padding: 0 3px;
+    margin: 0 -3px;
+  }
+  .rl { font-size: 14px; line-height: 1.5; max-width: 70ch; text-transform: none; letter-spacing: 0; }
+  .row[open] .rl { display: none; }
+  .tog { text-align: right; font-size: 18px; }
+  .tog::before { content: '+'; }
+  .row[open] .tog::before { content: '–'; }
+  .body {
+    display: grid;
+    grid-template-rows: 1fr;
+    padding-left: 56px;
+  }
+  .inner {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+    padding-bottom: 22px;
+    overflow: hidden;
+  }
+  .inner .prose { font-size: 14px; line-height: 1.65; max-width: 62ch; }
+  @supports (interpolate-size: allow-keywords) {
+    .row { interpolate-size: allow-keywords; }
+    .row::details-content {
+      block-size: 0;
+      overflow: hidden;
+      transition: block-size 0.3s, content-visibility 0.3s allow-discrete;
+    }
+    .row[open]::details-content { block-size: auto; }
+  }
+
+  .years { display: flex; flex-direction: column; }
+  .year {
+    display: grid;
+    grid-template-columns: 160px minmax(0, 1fr);
+    gap: 12px 32px;
+    padding: 14px 0;
+    border-top: 1px solid var(--ln);
+    align-items: baseline;
+  }
+  .year:first-child { border-top: 0; padding-top: 0; }
+  .y { display: flex; align-items: baseline; gap: 10px; }
+  .yn {
+    font-size: max(20px, calc(var(--intro) * 0.8));
+    font-weight: var(--intro-w);
+    letter-spacing: -0.02em;
+    line-height: 1;
+  }
+  .yc { font-size: 11px; }
+  .ents { font-size: 13px; line-height: 1.9; }
+
+  .lists { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 48px; }
+  .lists ul { list-style: none; padding: 0; margin-top: 12px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+  .lists h3 span { font-size: inherit; }
+
+  .cta {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 16px 32px;
+    border-top: 1px solid var(--fg);
+    padding-top: 20px;
+  }
+  .cta-link {
+    font-size: clamp(32px, 6vw, 88px);
+    font-weight: var(--intro-w);
+    line-height: 1;
+    letter-spacing: -0.03em;
+    padding: 0 6px;
+    margin: 0 -6px;
+  }
+  .cta-link:hover,
+  .cta-link:focus-visible { background: var(--fg); color: var(--bg); outline: none; }
+
+  @media (max-width: 860px) {
+    .lede { font-size: min(calc(var(--intro) * 1.25), 26px); }
+    .chapters { margin-top: -16px; }
+    .two, .pillars, .lists { grid-template-columns: 1fr; }
+    .year { grid-template-columns: 1fr; gap: 6px; }
+    .body { padding-left: 0; }
+    .row summary { grid-template-columns: 28px minmax(0, 1fr) 20px; gap: 12px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .row::details-content { transition: none; }
+  }
+</style>

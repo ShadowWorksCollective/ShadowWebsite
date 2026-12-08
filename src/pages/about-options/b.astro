@@ -1,0 +1,463 @@
+---
+import { render } from 'astro:content';
+import { Image } from 'astro:assets';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getAbout, getIndexRows, getSettings, type IndexKind, type IndexRow } from '../../lib/queries';
+import { entryAsset } from '../../lib/images';
+
+const about = await getAbout();
+const data = about?.data;
+const Content = about ? (await render(about)).Content : null;
+const title = data?.title ?? 'About';
+const settings = (await getSettings()).data;
+const image = about && data?.image ? entryAsset(about, data.image) : undefined;
+
+const HREF: Record<IndexKind, string> = { work: '/works', event: '/events', commission: '/commissions' };
+const NOUN: Record<IndexKind, [string, string]> = {
+  work: ['work', 'works'],
+  event: ['event', 'events'],
+  commission: ['commission', 'commissions'],
+};
+
+// Archive photos: featured first, then the rest; never reuse one.
+const all = (await getIndexRows()).filter((r) => r.image);
+const ranked = [...all].sort((a, b) => Number(b.featured) - Number(a.featured));
+const used = new Set<string>();
+const take = (rows: IndexRow[], n: number): IndexRow[] => {
+  const out: IndexRow[] = [];
+  for (const r of rows) {
+    if (out.length >= n) break;
+    if (used.has(r.href)) continue;
+    used.add(r.href);
+    out.push(r);
+  }
+  return out;
+};
+
+// Practices first so each column gets a picture from its own part of the archive.
+const practices = await Promise.all(
+  (data?.practices ?? []).map(async (p) => {
+    const rows = await getIndexRows(p.kind);
+    return { ...p, rows, href: HREF[p.kind], noun: NOUN[p.kind][rows.length === 1 ? 0 : 1] };
+  }),
+);
+// Reserve nothing yet: choose essay + quote photos first, then practice covers from what remains.
+const essay = take(ranked, 5);
+const [quotePhoto] = take(ranked, 1);
+const covers = practices.map((p) => {
+  const pool = p.rows.filter((r) => r.image).sort((a, b) => Number(b.featured) - Number(a.featured));
+  return take(pool, 1)[0] ?? pool[0];
+});
+
+const firstPara = (s: string) => s.split(/\n\s*\n/).map((p) => p.trim()).find(Boolean) ?? '';
+const num = (i: number) => String(i + 1).padStart(2, '0');
+---
+
+<BaseLayout title={title} description={data?.intro} image={image}>
+  <h1 class="visually-hidden">{title}</h1>
+
+  {
+    image && (
+      <section class="opener" aria-label="Introduction">
+        <div class="opener-frame">
+          <Image src={image} alt={data?.imageAlt ?? ''} widths={[800, 1400, 2000, 2600]} sizes="100vw" loading="eager" />
+        </div>
+        {data?.intro && (
+          <p class="opener-text">{data.intro}</p>
+        )}
+        {data?.imageCaption && <p class="opener-cap mu">{data.imageCaption}</p>}
+      </section>
+    )
+  }
+  {!image && data?.intro && <p class="opener-text static">{data.intro}</p>}
+
+  <section class="essay">
+    <div class="essay-text">
+      {
+        Content && (
+          <div class="who">
+            <h2 class="label">Who we are</h2>
+            <div class="prose"><Content /></div>
+          </div>
+        )
+      }
+      {
+        data && data.pillars.length > 0 && (
+          <div class="pillars">
+            <h2 class="label">Approach</h2>
+            <ol>
+              {data.pillars.map((p, i) => (
+                <li>
+                  <h3><span class="mu">{num(i)}</span> {p.title}</h3>
+                  <p class="mu">{p.text}</p>
+                </li>
+              ))}
+            </ol>
+          </div>
+        )
+      }
+    </div>
+    <div class="essay-pics">
+      {
+        essay.map((r, i) => (
+          <figure>
+            <a href={r.href} class="pic" aria-label={r.title}>
+              <Image
+                src={r.image!}
+                alt={r.imageAlt}
+                widths={[480, 800, 1200]}
+                sizes="(min-width: 860px) calc(100vw - 520px), 100vw"
+                loading={i < 1 ? 'eager' : 'lazy'}
+              />
+            </a>
+            <figcaption>
+              <a href={r.href} class="hl">{r.title} – {r.year}</a>
+            </figcaption>
+          </figure>
+        ))
+      }
+    </div>
+  </section>
+
+  {
+    data?.quote && (
+      <section class="band" aria-label={data.quoteTitle ?? 'Quote'}>
+        {quotePhoto?.image && (
+          <Image src={quotePhoto.image} alt="" widths={[800, 1400, 2000]} sizes="100vw" loading="lazy" />
+        )}
+        <div class="band-in">
+          {data.quoteTitle && <h2 class="label">{data.quoteTitle}</h2>}
+          <blockquote>{data.quote}</blockquote>
+        </div>
+      </section>
+    )
+  }
+
+  {
+    practices.length > 0 && (
+      <section class="do">
+        <h2 class="label">What we do</h2>
+        <div class="do-grid">
+          {practices.map((p, i) => (
+            <article class="do-col">
+              <a href={p.href} class="do-pic" tabindex="-1" aria-hidden="true">
+                {covers[i]?.image && (
+                  <Image
+                    src={covers[i]!.image!}
+                    alt=""
+                    widths={[400, 700, 1000]}
+                    sizes="(min-width: 860px) 33vw, 100vw"
+                    loading="lazy"
+                  />
+                )}
+              </a>
+              <h3><a href={p.href} class="hl">{p.title}</a></h3>
+              <p class="do-sum mu">{firstPara(p.text)}</p>
+              <a href={p.href} class="hl more">see all {p.rows.length} {p.noun} →</a>
+            </article>
+          ))}
+        </div>
+      </section>
+    )
+  }
+
+  <section class="cta">
+    <a href="/contact" class="cta-link">Work with us →</a>
+    {settings.contactEmail && <a href={`mailto:${settings.contactEmail}`} class="hl mu">{settings.contactEmail}</a>}
+  </section>
+</BaseLayout>
+
+<style>
+  /* ---- Opener: full-bleed photo, inverted statement box ---- */
+  .opener {
+    position: relative;
+    margin: -24px calc(-1 * var(--gutter)) 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .opener-frame {
+    aspect-ratio: 16 / 8;
+    max-height: 82vh;
+    overflow: hidden;
+    background: var(--ph);
+  }
+  .opener-frame :global(img) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .opener-text {
+    position: absolute;
+    left: var(--gutter);
+    bottom: var(--gutter);
+    max-width: min(30ch, calc(100% - 2 * var(--gutter)));
+    margin: 0;
+    padding: 14px 18px 16px;
+    background: var(--bg);
+    color: var(--fg);
+    font-size: calc(var(--intro) * 1.1);
+    font-weight: var(--intro-w);
+    line-height: 1.2;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+  }
+  .opener-text.static {
+    position: static;
+    padding: 0;
+    max-width: 26ch;
+  }
+  .opener-cap {
+    margin: 8px var(--gutter) 0;
+    font-size: 11px;
+  }
+
+  /* ---- Essay: sticky text + stacked photos ---- */
+  .essay {
+    display: grid;
+    grid-template-columns: minmax(320px, 400px) minmax(0, 1fr);
+    gap: 40px;
+    align-items: start;
+  }
+  .essay-text {
+    position: sticky;
+    top: 24px;
+    max-height: calc(100vh - 48px);
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 32px;
+    scrollbar-width: thin;
+    padding-right: 4px;
+  }
+  .who,
+  .pillars {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    border-top: 1px solid var(--fg);
+    padding-top: 12px;
+  }
+  .who .prose {
+    font-size: 14px;
+    line-height: 1.65;
+  }
+  .pillars ol {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+  .pillars li {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .pillars h3 {
+    font-size: 15px;
+    font-weight: var(--intro-w);
+    line-height: 1.2;
+  }
+  .pillars p {
+    font-size: 13px;
+    line-height: 1.6;
+    margin: 0;
+    text-transform: none;
+    letter-spacing: 0;
+  }
+  .essay-pics {
+    display: flex;
+    flex-direction: column;
+    gap: 40px;
+    min-width: 0;
+  }
+  .essay-pics figure {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .pic {
+    display: block;
+    background: var(--ph);
+    overflow: hidden;
+  }
+  .pic :global(img) {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .essay-pics figcaption {
+    font-size: 11px;
+  }
+
+  /* ---- Quote band over a darkened photo (always white text) ---- */
+  .band {
+    position: relative;
+    margin: 0 calc(-1 * var(--gutter));
+    min-height: 70vh;
+    display: flex;
+    align-items: flex-end;
+    overflow: hidden;
+    background: #111;
+    color: #fff;
+  }
+  .band > :global(img) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .band::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background:
+      linear-gradient(to top, rgba(0, 0, 0, 0.88), rgba(0, 0, 0, 0.55) 60%, rgba(0, 0, 0, 0.4)),
+      rgba(0, 0, 0, 0.25);
+  }
+  .band-in {
+    position: relative;
+    z-index: 2;
+    padding: calc(var(--gutter) * 1.5) var(--gutter);
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    max-width: 1100px;
+  }
+  .band-in .label {
+    color: rgba(255, 255, 255, 0.75);
+  }
+  .band blockquote {
+    margin: 0;
+    font-size: clamp(20px, 2.8vw, 40px);
+    font-weight: 300;
+    line-height: 1.3;
+    letter-spacing: -0.015em;
+    text-transform: none;
+    text-wrap: pretty;
+    color: #fff;
+  }
+
+  /* ---- What we do ---- */
+  .do {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    border-top: 1px solid var(--fg);
+    padding-top: 12px;
+  }
+  .do-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 32px;
+  }
+  .do-col {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    align-items: flex-start;
+  }
+  .do-pic {
+    display: block;
+    width: 100%;
+    aspect-ratio: 3 / 4;
+    overflow: hidden;
+    background: var(--ph);
+  }
+  .do-pic :global(img) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform 0.6s;
+  }
+  .do-pic:hover :global(img) {
+    transform: scale(1.03);
+  }
+  .do-col h3 {
+    font-size: max(18px, calc(var(--intro) * 0.6));
+    font-weight: var(--intro-w);
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+  }
+  .do-sum {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.6;
+    text-transform: none;
+    letter-spacing: 0;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  /* ---- CTA ---- */
+  .cta {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 16px 32px;
+    border-top: 1px solid var(--fg);
+    padding-top: 20px;
+  }
+  .cta-link {
+    font-size: clamp(32px, 8vw, 120px);
+    font-weight: var(--intro-w);
+    line-height: 1;
+    letter-spacing: -0.03em;
+    padding: 0 6px;
+    margin: 0 -6px;
+  }
+  .cta-link:hover,
+  .cta-link:focus-visible {
+    background: var(--fg);
+    color: var(--bg);
+    outline: none;
+  }
+
+  @media (max-width: 860px) {
+    .opener {
+      margin-top: -24px;
+    }
+    .opener-frame {
+      aspect-ratio: 4 / 5;
+      max-height: none;
+    }
+    .opener-text {
+      font-size: min(calc(var(--intro) * 1.1), 22px);
+      padding: 12px 14px 14px;
+    }
+    .essay {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 32px;
+    }
+    .essay-text {
+      position: static;
+      max-height: none;
+      overflow: visible;
+    }
+    .band {
+      min-height: 60vh;
+    }
+    .do-grid {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 40px;
+    }
+    .do-pic {
+      aspect-ratio: 4 / 3;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .do-pic :global(img) {
+      transition: none;
+    }
+  }
+</style>
