@@ -21,6 +21,8 @@ const NOUN: Record<IndexKind, [string, string]> = {
 };
 const paras = (s: string) => s.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
 const num = (i: number) => String(i + 1).padStart(2, '0');
+// An entry's slug (last part of its URL): used for ?show= and the #anchors below.
+const slugOf = (href: string) => href.split('/').filter(Boolean).pop() ?? '';
 
 const rows = await getIndexRows();
 const practices = (data?.practices ?? []).map((p) => {
@@ -174,7 +176,7 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
             <ul class="vlist">
               {featuredLinks.map((l) => (
                 <li>
-                  <a href={entries[l.e].href} data-e={l.e} class:list={[{ on: l.e === start }]}>
+                  <a href={entries[l.e].href} id={`f-${slugOf(entries[l.e].href)}`} data-e={l.e} class:list={[{ on: l.e === start }]}>
                     {l.label}
                   </a>
                 </li>
@@ -193,7 +195,7 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
                 <ul class="vlist">
                   {links.map((l) => (
                     <li>
-                      <a href={entries[l.e].href} data-e={l.e} class:list={[{ nopic: !l.has, on: l.e === start }]}>
+                      <a href={entries[l.e].href} id={slugOf(entries[l.e].href)} data-e={l.e} class:list={[{ nopic: !l.has, on: l.e === start }]}>
                         {l.label}
                       </a>
                     </li>
@@ -211,16 +213,16 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
             ['Worked with · artists + crews', artistList],
           ] as const
         ).map(
-          ([label, list]) =>
+          ([label, list], k) =>
             list.length > 0 && (
               <section class="blk">
                 <h2 class="label">
                   {label} <span class="mu">({list.length})</span>
                 </h2>
                 <ul class="vlist">
-                  {list.map((l) => (
+                  {list.map((l, i) => (
                     <li>
-                      <a href={l.href} data-e={l.e} class:list={[{ nopic: !l.has }]}>{l.label}</a>
+                      <a href={l.href} id={`w${k}-${i}`} data-e={l.e} class:list={[{ nopic: !l.has }]}>{l.label}</a>
                     </li>
                   ))}
                 </ul>
@@ -364,33 +366,24 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
     };
 
     // ---- Remembering where you were ------------------------------------------
-    // The picked entry goes in the address as ?show=<slug> (replaceState, so no
-    // extra Back step); scroll positions go in this history entry's state. Both
-    // come back with Back/Forward and survive a reload, unlike a saved index.
+    // A pick goes in the address: ?show=<slug> selects the entry again and
+    // #<id> is the name you picked, which the page scrolls back to. replaceState,
+    // so it adds no extra Back step; works for Back, reload and shared links.
     const slugOf = (e: number) => entries[e]?.href.split('/').filter(Boolean).pop() ?? '';
-    type Saved = { y: number; side: number; pos: number; strip: boolean };
-    // pick: also record the shown entry (a tap, or leaving via a link); plain
-    // scrolling only updates the positions and leaves ?show= as it is.
-    const remember = (pick = false) => {
+    const remember = (a?: HTMLElement | null) => {
       const url = new URL(location.href);
       const slug = slugOf(cur);
-      if (pick && slug) url.searchParams.set('show', slug);
-      const saved: Saved = { y: scrollY, side: side.scrollTop, pos: getPos(), strip: strip.matches };
-      history.replaceState({ ...(history.state ?? {}), about: saved }, '', url);
+      if (slug) url.searchParams.set('show', slug);
+      // Phones only: there the lists are the page. On desktop they sit in their own
+      // pane, and a #anchor would also jump the whole page.
+      const id = a?.id || slug;
+      url.hash = strip.matches && id ? id : '';
+      history.replaceState(history.state, '', url);
     };
-    // Saved as you go (a moment after scrolling stops) and on any link click,
-    // not on the way out: some browsers report the scroll as 0 by then.
-    let saveTimer = 0;
-    const saveSoon = () => {
-      clearTimeout(saveTimer);
-      saveTimer = window.setTimeout(() => remember(), 150);
-    };
-    addEventListener('scroll', saveSoon, { passive: true });
-    side.addEventListener('scroll', saveSoon, { passive: true });
-    stack.addEventListener('scroll', saveSoon, { passive: true });
+    // Leaving via a name in the lists, or the photo caption.
     document.addEventListener('click', (ev) => {
-      const a = (ev.target as HTMLElement).closest('a');
-      if (a && !ev.defaultPrevented) remember(true);
+      const a = (ev.target as HTMLElement).closest<HTMLElement>('[data-side] a, [data-v-link]');
+      if (a && !ev.defaultPrevented) remember(a.matches('[data-v-link]') ? null : a);
     });
 
     links.forEach((a) => {
@@ -405,7 +398,7 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
           lastTouch = performance.now();
           pinned = true;
           show(e);
-          remember(true);
+          remember(a);
         }
       });
     });
@@ -457,43 +450,25 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
     requestAnimationFrame(tick);
 
     // ---- Coming back ---------------------------------------------------------
-    const wanted = new URL(location.href).searchParams.get('show');
-    const at = wanted ? entries.findIndex((_, i) => slugOf(i) === wanted) : -1;
-    const saved = (history.state?.about ?? null) as Saved | null;
-    // We restore the scroll ourselves (after the photos are in), so the browser's
-    // own early attempt, made before the page is full height, can't land short.
-    if (saved && 'scrollRestoration' in history) history.scrollRestoration = 'manual';
+    const params = new URL(location.href).searchParams;
+    const at = entries.findIndex((_, i) => slugOf(i) === params.get('show'));
     if (at >= 0 && entries[at].imgs.length) {
       pinned = true;
       lastTouch = performance.now(); // hold auto-play for a moment
       if (at !== cur) show(at, false, true);
       else links.forEach((a) => a.classList.toggle('on', Number(a.dataset.e) === at));
     }
-    if (saved) {
-      // Keep putting the scroll back for a couple of seconds while the page fills
-      // out (fonts, photos), so it can't land short; stop the moment they touch it.
-      const t0 = performance.now();
-      let user = false;
-      const mine = () => performance.now() - t0 > 300 && (user = true);
-      for (const ev of ['wheel', 'touchstart', 'pointerdown', 'keydown']) {
-        addEventListener(ev, mine, { passive: true });
-      }
-      const place = () => {
-        if (user || performance.now() - t0 > 2500) {
-          for (const ev of ['wheel', 'touchstart', 'pointerdown', 'keydown']) removeEventListener(ev, mine);
-          return;
-        }
-        if (!swapping) {
-          if (Math.abs(side.scrollTop - saved.side) > 2) side.scrollTop = saved.side;
-          if (Math.abs(scrollY - saved.y) > 2) scrollTo(0, saved.y);
-          if (saved.strip === strip.matches && Math.abs(getPos() - saved.pos) > 2) {
-            pos = saved.pos;
-            setPos(saved.pos);
-          }
-        }
-        requestAnimationFrame(place);
-      };
-      place();
+    // Go to the picked name ourselves: on Back, browsers otherwise try their own
+    // saved scroll, which can land short (or at the top) on a page this long.
+    const target = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (!strip.matches && at >= 0) {
+      // Desktop: just bring the picked name into view inside the list pane.
+      const a = links.find((l) => Number(l.dataset.e) === at);
+      if (a) side.scrollTop = a.offsetTop - side.clientHeight / 3;
+    } else if (target) {
+      if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+      target.scrollIntoView({ block: 'start' });
+      addEventListener('load', () => scrollY < 1 && target.scrollIntoView({ block: 'start' }), { once: true });
     }
     // Handed back from the back/forward cache: the page is as it was, but its
     // clocks are stale, so don't let auto-play jump straight on.
@@ -691,6 +666,11 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
     background: var(--ph);
   }
 
+  /* Where #name anchors land: clear of the header (and, on phones, the strip). */
+  .vlist a {
+    scroll-margin-top: 40vh;
+  }
+
   /* ---- Right: archive list pane ---- */
   .side {
     display: flex;
@@ -857,6 +837,9 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
     }
     .v-stack::-webkit-scrollbar {
       display: none;
+    }
+    .vlist a {
+      scroll-margin-top: calc(var(--hdr, 0px) + 34vh + 72px);
     }
     .v-stack :global(img) {
       flex: none;
