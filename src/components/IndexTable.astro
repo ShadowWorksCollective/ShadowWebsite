@@ -79,41 +79,64 @@ const active = current ?? 'all';
 
   {rows.length === 0 && <p class="empty mu">{emptyText}</p>}
 
-  <ul class="rows">
+  <ul class="rows" data-rows>
     {
-      rows.map((r) => (
-        <li data-kind={r.kind}>
-          <a href={r.href} class:list={['row', { feat: r.featured }]}>
-            <span class="mu">{r.year}</span>
-            {r.featured ? (
+      rows.map((r, i) => {
+        const id = `ix-${r.kind}-${i}`;
+        return (
+          <li data-kind={r.kind} class="item">
+            <div class="row" data-row tabindex="0" aria-expanded="false" aria-controls={id}>
+              <span class="mu">{r.year}</span>
               <span class="tc">
-                <span class="t">{r.title}</span>
-                {r.blurb && <span class="blurb mu">{r.blurb}</span>}
+                <a href={r.href} class="t" tabindex="-1">{r.title}</a>
               </span>
-            ) : (
-              <span class="t">{r.title}</span>
-            )}
-            <span class="mu hide">
-              {KIND_LABEL[r.kind]}
-              {r.upcoming && ' · Upcoming'}
-            </span>
-            <span class="mu hide">{r.place}</span>
-            {r.image ? (
-              <span class="th hide th-col">
-                <Image
-                  src={r.image}
-                  alt=""
-                  widths={r.featured ? [240, 400, 640] : [96, 160]}
-                  sizes={r.featured ? '220px' : '72px'}
-                  loading="lazy"
-                />
+              <span class="mu hide">
+                {KIND_LABEL[r.kind]}
+                {r.upcoming && ' · Upcoming'}
               </span>
-            ) : (
-              <span class="hide" />
-            )}
-          </a>
-        </li>
-      ))
+              <span class="mu hide">{r.place}</span>
+              {r.image ? (
+                <span class="th hide th-col">
+                  <Image src={r.image} alt="" widths={[96, 160]} sizes="72px" loading="lazy" />
+                </span>
+              ) : (
+                <span class="hide" />
+              )}
+            </div>
+            <div class="exp" id={id} inert>
+              <div class="exp-in">
+                <div class="exp-body">
+                  <div class="exp-text">
+                    {r.blurb && <p class="blurb">{r.blurb}</p>}
+                    {r.facts.length > 0 && (
+                      <dl class="ef">
+                        {r.facts.map((f) => (
+                          <div>
+                            <dt class="mu">{f.label}</dt>
+                            <dd>{f.value}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    )}
+                    <a href={r.href} class="open">Open {KIND_LABEL[r.kind].toLowerCase()} →</a>
+                  </div>
+                  {r.image && (
+                    <a href={r.href} class="exp-img" tabindex="-1" aria-hidden="true">
+                      <Image
+                        src={r.image}
+                        alt=""
+                        widths={[400, 700, 1000]}
+                        sizes="(max-width: 860px) 100vw, 520px"
+                        loading="lazy"
+                      />
+                    </a>
+                  )}
+                </div>
+              </div>
+            </div>
+          </li>
+        );
+      })
     }
   </ul>
 </section>
@@ -136,6 +159,53 @@ const active = current ?? 'all';
         items.forEach((it) => (it.hidden = k !== 'all' && it.dataset.kind !== k));
       }),
     );
+  });
+
+  // Rows expand in place (one at a time). The title is a link straight to the page.
+  // Up/Down move the selection; if a row is open, the open row follows it.
+  document.querySelectorAll<HTMLElement>('[data-rows]').forEach((list) => {
+    const rowsOf = () =>
+      Array.from(list.querySelectorAll<HTMLElement>('[data-row]')).filter(
+        (r) => !(r.parentElement as HTMLElement).hidden,
+      );
+    const isOpen = (row: HTMLElement) => row.getAttribute('aria-expanded') === 'true';
+    const set = (row: HTMLElement, open: boolean) => {
+      row.setAttribute('aria-expanded', String(open));
+      row.parentElement!.classList.toggle('open', open);
+      const exp = row.nextElementSibling as HTMLElement;
+      if (open) exp.removeAttribute('inert');
+      else exp.setAttribute('inert', '');
+    };
+    const toggle = (row: HTMLElement, open = !isOpen(row)) => {
+      list.querySelectorAll<HTMLElement>('[data-row][aria-expanded="true"]').forEach((r) => r !== row && set(r, false));
+      set(row, open);
+    };
+
+    list.addEventListener('click', (e) => {
+      const t = e.target as HTMLElement;
+      if (t.closest('a')) return; // title / links go straight to the page
+      const row = t.closest<HTMLElement>('[data-row]');
+      if (row) toggle(row);
+    });
+
+    list.addEventListener('keydown', (e) => {
+      const row = (e.target as HTMLElement).closest('li')?.querySelector<HTMLElement>('[data-row]');
+      if (!row) return;
+      if ((e.key === 'Enter' || e.key === ' ') && e.target === row) {
+        e.preventDefault();
+        toggle(row);
+        return;
+      }
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+      const all = rowsOf();
+      const next = all[all.indexOf(row) + (e.key === 'ArrowDown' ? 1 : -1)];
+      if (!next) return;
+      e.preventDefault();
+      const follow = isOpen(row);
+      next.focus({ preventScroll: true });
+      if (follow) toggle(next, true);
+      next.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    });
   });
 </script>
 
@@ -201,46 +271,113 @@ const active = current ?? 'all';
     border-top: 1px solid var(--fg);
     min-height: 0;
   }
-  a.row:hover,
-  a.row:focus-visible {
+  .row[data-row] {
+    cursor: pointer;
+  }
+  .row[data-row]:hover,
+  .row[data-row]:focus-visible,
+  .open > .row {
     background: var(--fg);
     color: var(--bg);
     outline: none;
   }
-  a.row:hover .mu,
-  a.row:focus-visible .mu {
+  .row[data-row]:hover .mu,
+  .row[data-row]:focus-visible .mu,
+  .open > .row .mu {
     color: var(--bg);
+  }
+  .tc {
+    min-width: 0;
   }
   .t {
     font-size: 1.15em;
   }
-
-  /* Featured entries: taller rows with a short bio and a bigger thumbnail. */
-  .row.feat {
-    grid-template-columns: 72px minmax(0, 2.2fr) 120px minmax(0, 1.3fr) 220px;
-    align-items: start;
-    padding-top: 14px;
-    padding-bottom: 14px;
+  .t:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-thickness: 1px;
   }
-  .tc {
+  .row .th {
+    transition: opacity 0.3s;
+  }
+  .open > .row .th {
+    opacity: 0;
+  }
+
+  /* Expanded row: animates open by growing the grid row from 0fr to 1fr. */
+  .exp {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows 0.4s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .open > .exp {
+    grid-template-rows: 1fr;
+  }
+  .exp-in {
+    overflow: hidden;
+    min-height: 0;
+  }
+  .exp-body {
+    display: grid;
+    grid-template-columns: 72px minmax(0, 2.2fr) 120px minmax(0, 1.3fr) 88px;
+    gap: 24px;
+    padding: 20px 0 28px;
+    opacity: 0;
+    transform: translateY(-6px);
+    transition: opacity 0.3s, transform 0.4s;
+  }
+  .open .exp-body {
+    opacity: 1;
+    transform: none;
+    transition-delay: 0.08s;
+  }
+  .exp-text {
+    grid-column: 2 / 4;
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    min-width: 0;
-  }
-  .feat .t {
-    font-size: 1.6em;
-    line-height: 1.15;
+    gap: 18px;
+    align-items: flex-start;
   }
   .blurb {
-    max-width: 52ch;
+    max-width: 56ch;
     text-transform: none;
     letter-spacing: 0;
-    font-size: 13px;
+    font-size: 15px;
     line-height: 1.55;
   }
-  .feat .th {
-    height: 140px;
+  .ef {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 6px 20px;
+  }
+  .ef div {
+    display: contents;
+  }
+  .ef dd {
+    text-transform: none;
+  }
+  .exp .open {
+    padding: 3px 8px;
+    margin-left: -8px;
+  }
+  .exp .open:hover,
+  .exp .open:focus-visible {
+    background: var(--fg);
+    color: var(--bg);
+    outline: none;
+  }
+  .exp-img {
+    grid-column: 4 / 6;
+    display: block;
+    background: var(--ph);
+    max-height: 320px;
+    overflow: hidden;
+  }
+  .exp-img :global(img) {
+    width: 100%;
+    height: 100%;
+    max-height: 320px;
+    object-fit: cover;
   }
   .th {
     height: 48px;
@@ -260,9 +397,19 @@ const active = current ?? 'all';
     border-top: 1px solid var(--ln);
   }
   @media (max-width: 860px) {
-    .row,
-    .row.feat {
+    .row {
       grid-template-columns: 52px 1fr;
+    }
+    .exp-body {
+      grid-template-columns: 1fr;
+      gap: 16px;
+    }
+    .exp-text,
+    .exp-img {
+      grid-column: auto;
+    }
+    .exp-img {
+      order: -1;
     }
     .row .hide {
       display: none;

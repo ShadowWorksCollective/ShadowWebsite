@@ -1,6 +1,6 @@
 import { getCollection, type CollectionEntry } from 'astro:content';
 import type { ImageMetadata } from 'astro';
-import { eventEnd } from './format';
+import { eventEnd, formatEventDate } from './format';
 import { entryAsset } from './images';
 
 /**
@@ -115,8 +115,12 @@ export interface IndexRow {
   year: number;
   /** Event city/venue, or a site-specific work's location; '' otherwise. */
   place: string;
-  /** Short description, shown on featured rows in the index. */
+  /** Short description, shown when a row is expanded in the index. */
   blurb: string;
+  /** Display date: "15 Aug 2025", "May 2025" or the year. */
+  dateLabel: string;
+  /** Extra facts shown when a row is expanded (empty values left out). */
+  facts: { label: string; value: string }[];
   image?: ImageMetadata;
   imageAlt: string;
   upcoming: boolean;
@@ -133,8 +137,15 @@ const KIND_BASE: Record<IndexKind, string> = {
 };
 
 
-function eventRow(e: Event, now: number): IndexRow {
+type Titles = Map<string, string>;
+const workTitles = (refs: { id: string }[], titles: Titles) =>
+  refs.map((r) => titles.get(r.id)).filter(Boolean).join(', ');
+const facts = (pairs: [string, string | undefined][]) =>
+  pairs.filter(([, v]) => v).map(([label, value]) => ({ label, value: value! }));
+
+function eventRow(e: Event, now: number, titles: Titles): IndexRow {
   const d = e.data;
+  const dateLabel = formatEventDate(d.startDate, d.endDate, d.datePrecision);
   return {
     kind: 'event',
     href: `${KIND_BASE.event}/${e.id}`,
@@ -142,6 +153,13 @@ function eventRow(e: Event, now: number): IndexRow {
     year: d.startDate.getUTCFullYear(),
     place: d.city ?? d.venue,
     blurb: d.shortDescription,
+    dateLabel,
+    facts: facts([
+      ['Date', dateLabel],
+      ['Venue', [d.venue, d.city].filter(Boolean).join(', ')],
+      ['Works', workTitles(d.relevantWorks, titles)],
+      ['Artists', d.artists.join(', ')],
+    ]),
     image: d.poster ? entryAsset(e, d.poster) : undefined,
     imageAlt: d.posterAlt ?? '',
     upcoming: eventEndTime(e) >= now,
@@ -152,6 +170,7 @@ function eventRow(e: Event, now: number): IndexRow {
 }
 
 async function workRow(w: Work): Promise<IndexRow> {
+  const shown = await getEventsForWork(w.id);
   return {
     kind: 'work',
     href: `${KIND_BASE.work}/${w.id}`,
@@ -159,6 +178,18 @@ async function workRow(w: Work): Promise<IndexRow> {
     year: w.data.year,
     place: w.data.location ?? '',
     blurb: w.data.shortDescription,
+    dateLabel: String(w.data.year),
+    facts: facts([
+      ['Medium', w.data.medium.join(', ')],
+      ['Location', w.data.location],
+      [
+        'Shown at',
+        shown.length
+          ? shown.slice(0, 3).map((e) => e.data.venue).join(', ') + (shown.length > 3 ? ` +${shown.length - 3} more` : '')
+          : undefined,
+      ],
+      ['Artists', w.data.artists.join(', ')],
+    ]),
     image: entryAsset(w, w.data.cover),
     imageAlt: w.data.coverAlt,
     upcoming: false,
@@ -168,7 +199,7 @@ async function workRow(w: Work): Promise<IndexRow> {
   };
 }
 
-function commissionRow(c: Commission): IndexRow {
+function commissionRow(c: Commission, titles: Titles): IndexRow {
   return {
     kind: 'commission',
     href: `${KIND_BASE.commission}/${c.id}`,
@@ -176,6 +207,11 @@ function commissionRow(c: Commission): IndexRow {
     year: c.data.year,
     place: '',
     blurb: c.data.shortDescription,
+    dateLabel: String(c.data.year),
+    facts: facts([
+      ['Client', c.data.client],
+      ['Works', workTitles(c.data.relevantWorks, titles)],
+    ]),
     image: entryAsset(c, c.data.cover),
     imageAlt: c.data.coverAlt,
     upcoming: false,
@@ -192,9 +228,10 @@ const byIndexOrder = (a: IndexRow, b: IndexRow): number =>
 export async function getIndexRows(kind?: IndexKind): Promise<IndexRow[]> {
   const now = Date.now();
   const rows: IndexRow[] = [];
+  const titles: Titles = new Map((await getAllWorks()).map((w) => [w.id, w.data.title]));
   if (!kind || kind === 'work') rows.push(...(await Promise.all((await getAllWorks()).map(workRow))));
-  if (!kind || kind === 'event') rows.push(...(await getAllEvents()).map((e) => eventRow(e, now)));
-  if (!kind || kind === 'commission') rows.push(...(await getAllCommissions()).map(commissionRow));
+  if (!kind || kind === 'event') rows.push(...(await getAllEvents()).map((e) => eventRow(e, now, titles)));
+  if (!kind || kind === 'commission') rows.push(...(await getAllCommissions()).map((c) => commissionRow(c, titles)));
   return rows.sort(byIndexOrder);
 }
 

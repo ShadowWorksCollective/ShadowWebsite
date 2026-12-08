@@ -45,12 +45,12 @@ const { items } = Astro.props;
                   />
                   <span class="car-tag">
                     <span class="car-t">{it.title}</span>
-                    <span>{it.year}</span>
+                    <span>– {it.dateLabel}</span>
                   </span>
                 </span>
                 <span class="car-cap">
                   <span class="car-t">{it.title}</span>
-                  <span class="mu">{it.year}</span>
+                  <span class="mu">– {it.dateLabel}</span>
                 </span>
               </a>
             );
@@ -280,8 +280,9 @@ const { items } = Astro.props;
   }
   .car-cap {
     display: flex;
-    justify-content: space-between;
-    gap: 12px;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 0 0.6ch;
     min-width: 0;
   }
   .car-t {
@@ -304,7 +305,7 @@ const { items } = Astro.props;
     color: var(--fg);
     padding: 6px 10px;
     font-size: 10px;
-    gap: 12px;
+    gap: 0.6ch;
   }
   .car-tag .car-t {
     padding: 0;
