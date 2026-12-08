@@ -1,0 +1,66 @@
+// Serves the static site and turns contact-form posts into an email to the
+// collective's inbox (Cloudflare Email Service, free for a verified address).
+
+interface Env {
+  ASSETS: { fetch(req: Request): Promise<Response> };
+  EMAIL: { send(msg: Record<string, unknown>): Promise<{ messageId: string }> };
+  CONTACT_TO: string;
+  CONTACT_FROM: string;
+}
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json' },
+  });
+
+const clean = (v: FormDataEntryValue | null, max: number) =>
+  String(v ?? '').replace(/\r/g, '').trim().slice(0, max);
+
+async function contact(req: Request, env: Env): Promise<Response> {
+  let form: FormData;
+  try {
+    form = await req.formData();
+  } catch {
+    return json({ ok: false, error: 'Bad request' }, 400);
+  }
+
+  // Spam traps: a hidden field people never fill, and a too-fast submit.
+  if (clean(form.get('website'), 200)) return json({ ok: true });
+  const started = Number(form.get('t') || 0);
+  if (started && Date.now() - started < 3000) return json({ ok: true });
+
+  const name = clean(form.get('name'), 200).replace(/\n/g, ' ');
+  const email = clean(form.get('email'), 200);
+  const topic = clean(form.get('topic'), 100).replace(/\n/g, ' ');
+  const message = clean(form.get('message'), 10000);
+
+  if (!name || !message || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return json({ ok: false, error: 'Please fill in your name, a valid email and a message.' }, 400);
+  }
+
+  try {
+    await env.EMAIL.send({
+      to: env.CONTACT_TO,
+      from: { email: env.CONTACT_FROM, name: 'ShadowWorks website' },
+      replyTo: { email, name },
+      subject: `${topic || 'Website enquiry'}, from ${name}`,
+      text: `${message}\n\n---\nFrom: ${name} <${email}>\nTopic: ${topic || '(none)'}\nSent from the contact form on intheshadow.works. Reply to this email to answer them.`,
+    });
+  } catch (err) {
+    console.error('contact send failed', err);
+    return json({ ok: false, error: 'Sending failed' }, 502);
+  }
+  return json({ ok: true });
+}
+
+export default {
+  async fetch(req: Request, env: Env): Promise<Response> {
+    const url = new URL(req.url);
+    if (url.pathname === '/api/contact') {
+      if (req.method !== 'POST') return json({ ok: false, error: 'Method not allowed' }, 405);
+      return contact(req, env);
+    }
+    return env.ASSETS.fetch(req);
+  },
+};

@@ -1,0 +1,25 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout title="Not found" description="This page doesn't exist.">
+  <section class="nf">
+    <p class="label mu">404</p>
+    <h1>This page doesn't exist.</h1>
+    <p><a href="/" class="hl">Back to the archive →</a></p>
+  </section>
+</BaseLayout>
+
+<style>
+  .nf {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    padding: 10vh 0;
+  }
+  h1 {
+    font-size: var(--intro);
+    font-weight: var(--intro-w);
+    line-height: 1.2;
+  }
+</style>

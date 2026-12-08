@@ -2,6 +2,7 @@ import { defineConfig } from 'astro/config';
 import react from '@astrojs/react';
 import markdoc from '@astrojs/markdoc';
 import keystatic from '@keystatic/astro';
+import sitemap from '@astrojs/sitemap';
 
 // Keystatic's admin (/keystatic) needs on-demand routes. We run it ONLY on the
 // local dev server (`astro dev`) so the production build stays fully static and
@@ -17,5 +18,5 @@ export default defineConfig({
     // for cover thumbnails). No global `layout` so it never fights object-fit cover.
     responsiveStyles: true,
   },
-  integrations: [react(), markdoc(), ...(enableKeystatic ? [keystatic()] : [])],
+  integrations: [react(), markdoc(), sitemap(), ...(enableKeystatic ? [keystatic()] : [])],
 });

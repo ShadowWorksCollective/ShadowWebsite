@@ -5,6 +5,8 @@ import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import TweaksPanel from '../components/TweaksPanel.astro';
 import { TWEAK_DEFAULTS, FONT_FAMILIES } from '../lib/tweaks';
+import { getSettings } from '../lib/queries';
+import { entryAsset } from '../lib/images';
 import type { ImageMetadata } from 'astro';
 
 interface Props {
@@ -14,7 +16,10 @@ interface Props {
   article?: boolean;
 }
 
-const { title, description, image, article } = Astro.props;
+const { title, description, article } = Astro.props;
+// Pages without their own image share the homepage hero poster.
+const settings = await getSettings();
+const image = Astro.props.image ?? entryAsset(settings, settings.data.heroPoster);
 const defaults = TWEAK_DEFAULTS;
 const fonts = FONT_FAMILIES;
 const dev = import.meta.env.DEV;

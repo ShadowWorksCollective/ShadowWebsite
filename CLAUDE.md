@@ -104,16 +104,21 @@ Add a new tweak in three places: `tweaks.json`, the `apply()` script in
 - `scripts/gen-placeholders.mjs` generated the current placeholder images — replace them
   with real artwork (same filenames, or re-point frontmatter).
 
-## Deploy (Cloudflare Pages)
-- Build command `npm run build`, output dir `dist`, set `NODE_VERSION`/`.nvmrc` (Node 22+).
-- The site is **fully static** — the `/keystatic` admin is dev-only (gated to `astro dev`
-  in `astro.config.mjs`), so no SSR adapter is needed.
-- Workflow: pull → edit locally (Keystatic) → commit → push → Cloudflare auto-builds.
+## Deploy (Cloudflare Workers, free plan)
+- `wrangler.jsonc` + `worker/index.ts`: a Worker serves the static `./dist` build and
+  handles the contact form at `POST /api/contact`, emailing the collective's inbox via
+  Cloudflare Email Service (`send_email` binding, free for a verified destination address).
+- Deploy: `npm run deploy` (= `astro build && wrangler deploy`). First time: `npx wrangler login`.
+- Test the Worker + form locally: `npm run preview:cf` (emails are written to `.wrangler/tmp`).
+  On `npm run dev` the form has no backend and shows its "please email us" fallback.
+- Requires the domain's DNS on Cloudflare, Email Routing/Email Service enabled for it,
+  and the destination address verified (Cloudflare dashboard > Email).
+- The site is **fully static** apart from that one route — the `/keystatic` admin is
+  dev-only (gated to `astro dev` in `astro.config.mjs`).
 - **Scheduled rebuild:** upcoming/past event split is computed at build time and goes stale
   between deploys. `.github/workflows/scheduled-rebuild.yml` pings a Cloudflare deploy hook
-  daily — set the `CLOUDFLARE_DEPLOY_HOOK_URL` repo secret to enable it.
+  daily — set the `CLOUDFLARE_DEPLOY_HOOK_URL` repo secret to enable it (needs Git-connected builds).
 
 ## TODO before launch
 - Real photos from the old site are in place (see `docs/live-site-media.md`). Still to do:
   the Airspace Edison cover, more event photos, and a hero video if wanted.
-- Wire the contact form (Cloudflare Worker / Formspree) — currently mailto + socials.
