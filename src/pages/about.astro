@@ -5,7 +5,6 @@ import type { ImageMetadata } from 'astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { getAbout, getAllEvents, getIndexRows, getSettings, type IndexKind } from '../lib/queries';
 import { entryAsset } from '../lib/images';
-import { FONT_FAMILIES } from '../lib/tweaks';
 
 const about = await getAbout();
 const data = about?.data;
@@ -92,7 +91,6 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
 ---
 
 <BaseLayout title={title} description={data?.intro} image={image}>
-  <link rel="stylesheet" href={`https://fonts.googleapis.com/css2?family=${FONT_FAMILIES.sans}&display=swap`} />
   <h1 class="visually-hidden">{title}</h1>
 
   {data?.intro && <p class="opener-text">{data.intro}</p>}
@@ -281,19 +279,18 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
     gap: 20px;
   }
 
-  /* Long-form copy in the sans face, normal case, for easy reading. */
+  /* Long-form copy: site mono, normal case, generous leading for easy reading. */
   .essay-text .prose,
   .pillars p,
   .do p {
-    font-family: var(--font-sans);
     text-transform: none;
     letter-spacing: 0;
     color: var(--fg);
   }
   .essay-text .prose {
     max-width: none;
-    font-size: 17px;
-    line-height: 1.6;
+    font-size: 15px;
+    line-height: 1.75;
   }
   .pillars ol {
     list-style: none;
@@ -323,8 +320,8 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
   .pillars p,
   .do p {
     margin: 0;
-    font-size: 16px;
-    line-height: 1.6;
+    font-size: 14px;
+    line-height: 1.75;
   }
   .do {
     gap: 40px;
