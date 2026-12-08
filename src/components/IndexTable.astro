@@ -228,16 +228,37 @@ const active = current ?? 'all';
         active.blur();
       }
     });
-    list.addEventListener('keydown', (e) => {
-      if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Tab') list.classList.add('kbd');
-      const row = (e.target as HTMLElement).closest('li')?.querySelector<HTMLElement>('[data-row]');
-      if (!row) return;
-      if ((e.key === 'Enter' || e.key === ' ') && e.target === row) {
+    // Which row the keys act on: the focused row, else the row under the mouse.
+    // (Without this, Space with no row focused falls through to page scrolling.)
+    let hoverLi: HTMLElement | null = null;
+    list.addEventListener('mouseover', (e) => {
+      hoverLi = (e.target as HTMLElement).closest<HTMLElement>('li.item');
+    });
+    list.addEventListener('mouseleave', () => (hoverLi = null));
+
+    document.addEventListener('keydown', (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || list.offsetParent === null) return;
+      const active = document.activeElement as HTMLElement | null;
+      const inList = !!active && list.contains(active);
+      const typing = !!active?.closest('input, textarea, select, [contenteditable]');
+      const onControl = !!active?.closest('a, button, summary') && !inList;
+      if (typing || onControl) return;
+
+      let row: HTMLElement | null | undefined = inList
+        ? active!.closest('li')?.querySelector<HTMLElement>('[data-row]')
+        : hoverLi?.querySelector<HTMLElement>('[data-row]');
+      if (!row || (row.parentElement as HTMLElement).hidden) return;
+
+      if (e.key === 'Enter' || e.key === ' ') {
+        // A focused link inside the row/panel keeps its own Enter/Space behaviour.
+        if (inList && active !== row && active!.closest('a')) return;
         e.preventDefault();
+        row.focus({ preventScroll: true });
         toggle(row);
         return;
       }
       if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+      list.classList.add('kbd');
       const all = rowsOf();
       const next = all[all.indexOf(row) + (e.key === 'ArrowDown' ? 1 : -1)];
       if (!next) return;
@@ -246,6 +267,9 @@ const active = current ?? 'all';
       next.focus({ preventScroll: true });
       if (follow) toggle(next, true);
       next.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    });
+    list.addEventListener('keydown', (e) => {
+      if (e.key === 'Tab') list.classList.add('kbd');
     });
   });
 </script>
