@@ -21,7 +21,7 @@ const NOUN: Record<IndexKind, [string, string]> = {
 };
 const paras = (s: string) => s.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
 const num = (i: number) => String(i + 1).padStart(2, '0');
-// An entry's slug (last part of its URL): used for ?show= and the #anchors below.
+// An entry's slug (last part of its URL): the #anchor ids in the lists below.
 const slugOf = (href: string) => href.split('/').filter(Boolean).pop() ?? '';
 
 const rows = await getIndexRows();
@@ -304,7 +304,7 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
     let lastTouch = 0;
     let last = performance.now();
     let swapping = false; // true while a crossfade is in flight
-    // Set once someone picks an entry (a tap on phones, or ?show= in the address):
+    // Set once someone picks an entry (a tap on phones, or a #name in the address):
     // auto-play then only scrolls that entry's photos and doesn't move on from it.
     let pinned = false;
 
@@ -365,19 +365,16 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
       show(after ?? featured[0], true);
     };
 
-    // ---- Remembering where you were ------------------------------------------
-    // A pick goes in the address: ?show=<slug> selects the entry again and
-    // #<id> is the name you picked, which the page scrolls back to. replaceState,
-    // so it adds no extra Back step; works for Back, reload and shared links.
+    // ---- Remembering where you were (phones) -----------------------------------
+    // A pick puts the picked name in the address as #<id> (replaceState, so no
+    // extra Back step). Coming back by Back, reload or a shared link, the page
+    // scrolls to that name and shows its entry. Not on desktop: there the lists
+    // sit in their own pane, and an anchor would jump the whole page.
     const slugOf = (e: number) => entries[e]?.href.split('/').filter(Boolean).pop() ?? '';
     const remember = (a?: HTMLElement | null) => {
+      if (!strip.matches) return;
       const url = new URL(location.href);
-      const slug = slugOf(cur);
-      if (slug) url.searchParams.set('show', slug);
-      // Phones only: there the lists are the page. On desktop they sit in their own
-      // pane, and a #anchor would also jump the whole page.
-      const id = a?.id || slug;
-      url.hash = strip.matches && id ? id : '';
+      url.hash = a?.id || slugOf(cur); // the caption link: the entry's Timeline name
       history.replaceState(history.state, '', url);
     };
     // Leaving via a name in the lists, or the photo caption.
@@ -450,22 +447,17 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
     requestAnimationFrame(tick);
 
     // ---- Coming back ---------------------------------------------------------
-    const params = new URL(location.href).searchParams;
-    const at = entries.findIndex((_, i) => slugOf(i) === params.get('show'));
+    const target = location.hash ? document.getElementById(decodeURIComponent(location.hash.slice(1))) : null;
+    const at = Number(target?.dataset.e ?? -1);
     if (at >= 0 && entries[at].imgs.length) {
       pinned = true;
       lastTouch = performance.now(); // hold auto-play for a moment
       if (at !== cur) show(at, false, true);
       else links.forEach((a) => a.classList.toggle('on', Number(a.dataset.e) === at));
     }
-    // Go to the picked name ourselves: on Back, browsers otherwise try their own
-    // saved scroll, which can land short (or at the top) on a page this long.
-    const target = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
-    if (!strip.matches && at >= 0) {
-      // Desktop: just bring the picked name into view inside the list pane.
-      const a = links.find((l) => Number(l.dataset.e) === at);
-      if (a) side.scrollTop = a.offsetTop - side.clientHeight / 3;
-    } else if (target) {
+    if (target && strip.matches) {
+      // Go there ourselves: on Back, browsers otherwise try their own saved scroll,
+      // which can land short (or at the top) on a page this long.
       if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
       target.scrollIntoView({ block: 'start' });
       addEventListener('load', () => scrollY < 1 && target.scrollIntoView({ block: 'start' }), { once: true });
