@@ -1,0 +1,278 @@
+---
+/* The contact form, shared by the Contact page options.
+   Posts to /api/contact (worker/index.ts). The enquiry types are radio buttons
+   named "topic"; picking one fills an empty message with that type's questions.
+   picker="rows": big rows with a line of description (a first step on its own).
+   picker="chips": compact inverted-highlight chips inside the form. */
+interface Enquiry {
+  title: string;
+  text: string;
+  subject: string;
+  prompt: string;
+}
+interface Props {
+  enquiries: Enquiry[];
+  email?: string;
+  picker?: 'rows' | 'chips';
+}
+const { enquiries, email, picker = 'chips' } = Astro.props;
+const topics = [
+  ...enquiries.map((e) => ({ title: e.title, text: e.text, value: e.subject, prompt: e.prompt })),
+  { title: 'Something else', text: 'Anything else, from collaborations to questions about a past show.', value: 'General enquiry', prompt: '' },
+];
+const num = (i: number) => String(i + 1).padStart(2, '0');
+---
+
+<form class:list={['cf', `cf--${picker}`]} action="/api/contact" method="post" data-contact data-email={email}>
+  <fieldset class="topics">
+    <legend class="field-label">What is it about?</legend>
+    <div class="topic-list">
+      {
+        topics.map((t, i) => (
+          <label class="topic">
+            <input type="radio" name="topic" value={t.value} data-prompt={t.prompt} checked={i === 0} />
+            <span class="topic-box">
+              {picker === 'rows' && <span class="topic-n">{num(i)}</span>}
+              <span class="topic-title">{t.title}</span>
+              {picker === 'rows' && <span class="topic-text">{t.text}</span>}
+            </span>
+          </label>
+        ))
+      }
+    </div>
+  </fieldset>
+
+  <div class="pair">
+    <label>
+      <span class="field-label">Name</span>
+      <input name="name" autocomplete="name" required maxlength="200" />
+    </label>
+    <label>
+      <span class="field-label">Email</span>
+      <input name="email" type="email" autocomplete="email" required maxlength="200" />
+    </label>
+  </div>
+  <label>
+    <span class="field-label">Message</span>
+    <textarea name="message" rows="8" required maxlength="10000"></textarea>
+  </label>
+  <label class="trap" aria-hidden="true">
+    Leave this empty <input name="website" tabindex="-1" autocomplete="off" />
+  </label>
+  <input type="hidden" name="t" value="" />
+  <div class="send">
+    <button type="submit" class="submit">Send message</button>
+    <p class="status" role="status" aria-live="polite"></p>
+  </div>
+</form>
+
+<script>
+  document.querySelectorAll<HTMLFormElement>('[data-contact]').forEach((form) => {
+    const status = form.querySelector<HTMLElement>('.status')!;
+    const button = form.querySelector<HTMLButtonElement>('button[type=submit]')!;
+    const t = form.querySelector<HTMLInputElement>('input[name=t]')!;
+    const message = form.querySelector<HTMLTextAreaElement>('textarea[name=message]')!;
+    const radios = [...form.querySelectorAll<HTMLInputElement>('input[name=topic]')];
+    t.value = String(Date.now());
+
+    // Fill the message with the picked type's questions, unless the visitor
+    // has already written something of their own.
+    let filled = '';
+    const fill = () => {
+      const r = radios.find((x) => x.checked);
+      if (!r) return;
+      if (message.value.trim() && message.value !== filled) return;
+      filled = r.dataset.prompt ? r.dataset.prompt + '\n' : '';
+      message.value = filled;
+    };
+    radios.forEach((r) => r.addEventListener('change', fill));
+    fill();
+
+    const email = form.dataset.email;
+    const fallback = `Sorry, that didn't send. Please email us${email ? ` at ${email}` : ''}.`;
+    form.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      button.disabled = true;
+      status.textContent = 'Sending…';
+      try {
+        const res = await fetch(form.action, { method: 'POST', body: new FormData(form) });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.ok) {
+          form.reset();
+          filled = '';
+          fill();
+          t.value = String(Date.now());
+          status.textContent = 'Thanks, your message is on its way. We will get back to you soon.';
+        } else {
+          status.textContent = res.status === 400 && data.error ? data.error : fallback;
+        }
+      } catch {
+        status.textContent = fallback;
+      }
+      button.disabled = false;
+    });
+  });
+</script>
+
+<style>
+  .cf {
+    --field-bg: color-mix(in srgb, var(--fg) 7%, var(--bg));
+    --field-bg-focus: color-mix(in srgb, var(--fg) 12%, var(--bg));
+    display: flex;
+    flex-direction: column;
+    gap: clamp(20px, 1.4vw, 32px);
+    text-transform: none;
+    letter-spacing: 0;
+  }
+  .field-label {
+    display: block;
+    font-size: var(--c-small);
+    color: var(--mu);
+    margin-bottom: 8px;
+  }
+  label {
+    display: flex;
+    flex-direction: column;
+  }
+  .pair {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: inherit;
+  }
+
+  /* Fields: borderless, a slightly lifted fill that brightens on focus. */
+  input:not([type='radio']),
+  textarea {
+    font: inherit;
+    font-size: var(--c-body);
+    line-height: 1.6;
+    color: var(--fg);
+    background: var(--field-bg);
+    border: 0;
+    border-radius: 0;
+    padding: 0.7em 0.85em;
+    width: 100%;
+    transition: background-color 0.15s;
+  }
+  textarea {
+    resize: vertical;
+    min-height: 10em;
+  }
+  input:not([type='radio']):focus,
+  textarea:focus {
+    outline: none;
+    background: var(--field-bg-focus);
+  }
+
+  /* Enquiry types. */
+  .topics {
+    border: 0;
+    margin: 0;
+    padding: 0;
+    min-width: 0;
+  }
+  .topics legend {
+    padding: 0;
+  }
+  .topic {
+    position: relative;
+    cursor: pointer;
+  }
+  .topic input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .topic-box {
+    display: block;
+    transition: background-color 0.15s, color 0.15s;
+  }
+  .topic:hover .topic-box {
+    background: var(--field-bg);
+  }
+  .topic input:checked + .topic-box {
+    background: var(--fg);
+    color: var(--bg);
+  }
+  .topic input:focus-visible + .topic-box {
+    outline: 1px solid var(--fg);
+    outline-offset: 2px;
+  }
+
+  /* chips */
+  .cf--chips .topic-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .cf--chips .topic-box {
+    font-size: var(--c-body);
+    padding: 0.45em 0.8em;
+    background: var(--field-bg);
+  }
+
+  /* rows */
+  .cf--rows .topic-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+    gap: 6px;
+  }
+  .cf--rows .topic-box {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 6px 16px;
+    align-content: start;
+    height: 100%;
+    padding: 18px 20px 20px;
+    background: var(--field-bg);
+  }
+  .topic-n {
+    font-size: var(--c-small);
+    opacity: 0.6;
+    padding-top: 0.35em;
+  }
+  .cf--rows .topic-title {
+    font-size: var(--c-item);
+    line-height: 1.25;
+  }
+  .topic-text {
+    grid-column: 2;
+    font-size: var(--c-small);
+    line-height: 1.55;
+    opacity: 0.7;
+  }
+
+  .trap {
+    position: absolute;
+    left: -9999px;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .send {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 24px;
+  }
+  .submit {
+    font-size: var(--c-body);
+    color: var(--bg);
+    background: var(--fg);
+    padding: 0.75em 1.4em;
+    transition: opacity 0.15s;
+  }
+  .submit:hover,
+  .submit:focus-visible {
+    opacity: 0.82;
+    outline: none;
+  }
+  .submit:disabled {
+    opacity: 0.5;
+    cursor: wait;
+  }
+  .status {
+    font-size: var(--c-body);
+    color: var(--mu);
+  }
+</style>

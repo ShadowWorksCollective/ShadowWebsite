@@ -1,0 +1,229 @@
+---
+/* Contact, option B: one column, in order.
+   Heading and intro, then the form led by big enquiry-type tiles,
+   then email / Instagram / base side by side, then the questions. */
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import ContactForm from '../../components/ContactForm.astro';
+import { getSettings } from '../../lib/queries';
+
+const s = (await getSettings()).data;
+const based = s.location?.replace(/^We are based /i, '').replace(/^between /i, 'Between ');
+const pretty = (u: string) => u.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
+---
+
+<BaseLayout title="Contact" description="Get in touch with ShadowWorks about events, installations and commissions.">
+  <div class="contact">
+    <header class="top">
+      <h1 class="title">Get in touch</h1>
+      {s.contactText && <p class="lede">{s.contactText}</p>}
+    </header>
+
+    <section class="blk">
+      <h2 class="h2">Send us a message</h2>
+      <ContactForm enquiries={s.enquiries} email={s.contactEmail} picker="rows" />
+    </section>
+
+    <section class="blk">
+      <h2 class="h2">Or find us</h2>
+      <dl class="facts">
+        {
+          s.contactEmail && (
+            <div>
+              <dt>Email</dt>
+              <dd class="mail">
+                <a href={`mailto:${s.contactEmail}`} class="hl">{s.contactEmail}</a>
+                <button type="button" class="hl copy" data-copy={s.contactEmail}>Copy</button>
+              </dd>
+            </div>
+          )
+        }
+        {
+          s.socials.map((x) => (
+            <div>
+              <dt>{x.label}</dt>
+              <dd>
+                <a href={x.url} class="hl" target="_blank" rel="noopener">{pretty(x.url)} ↗</a>
+              </dd>
+            </div>
+          ))
+        }
+        {
+          based && (
+            <div>
+              <dt>Based</dt>
+              <dd>{based}</dd>
+            </div>
+          )
+        }
+      </dl>
+    </section>
+
+    {
+      s.faq.length > 0 && (
+        <section class="blk">
+          <h2 class="h2">Questions</h2>
+          <div class="faq">
+            {s.faq.map((item) => (
+              <div class="qa">
+                <h3 class="q">{item.question}</h3>
+                <p class="a">{item.answer}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+      )
+    }
+  </div>
+
+  <nav class="opts" aria-label="Design options">
+    <a href="/contact-options/a" class="hl">Option A</a>
+    <a href="/contact-options/b" class="hl" aria-current="page">Option B</a>
+    <a href="/contact" class="hl">Current</a>
+  </nav>
+</BaseLayout>
+
+<script>
+  document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((b) => {
+    const label = b.textContent;
+    b.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(b.dataset.copy!);
+        b.textContent = 'Copied';
+      } catch {
+        b.textContent = 'Press ⌘C';
+        getSelection()?.selectAllChildren(b.previousElementSibling!);
+      }
+      setTimeout(() => (b.textContent = label), 1800);
+    });
+  });
+</script>
+
+<style>
+  /* Type scale (matches About): title > section heading > item > body > small. */
+  .contact {
+    --c-title: clamp(30px, 2.2vw + 4px, 64px);
+    --c-h2: clamp(24px, 1.1vw + 10px, 40px);
+    --c-item: clamp(17px, 0.5vw + 10px, 24px);
+    --c-body: clamp(14px, 0.42vw + 8.5px, 19px);
+    --c-small: clamp(12px, 0.2vw + 9px, 15px);
+    display: flex;
+    flex-direction: column;
+    gap: clamp(64px, 5vw, 140px);
+    text-transform: none;
+    letter-spacing: 0;
+  }
+  .top {
+    display: flex;
+    flex-direction: column;
+    gap: clamp(16px, 1.4vw, 32px);
+  }
+  .title {
+    font-size: var(--c-title);
+    font-weight: var(--intro-w);
+    line-height: 1.1;
+    letter-spacing: -0.015em;
+  }
+  .lede {
+    font-size: var(--c-item);
+    line-height: 1.55;
+    max-width: 48ch;
+    text-wrap: pretty;
+  }
+  .blk {
+    display: flex;
+    flex-direction: column;
+    gap: clamp(20px, 1.6vw, 36px);
+  }
+  /* Tiles run the full width; the fields stay a readable width. */
+  .blk :global(.cf > :not(.topics)) {
+    max-width: max(900px, 58%);
+  }
+  .blk :global(.cf--rows .topic-list) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  @media (max-width: 1100px) {
+    .blk :global(.cf--rows .topic-list) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 560px) {
+    .blk :global(.cf--rows .topic-list) {
+      grid-template-columns: 1fr;
+    }
+  }
+  .h2 {
+    font-size: var(--c-h2);
+    font-weight: var(--intro-w);
+    line-height: 1.15;
+    letter-spacing: -0.015em;
+  }
+
+  .facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 24px clamp(32px, 3vw, 80px);
+  }
+  dt {
+    font-size: var(--c-small);
+    color: var(--mu);
+    margin-bottom: 6px;
+  }
+  dd {
+    font-size: var(--c-item);
+    line-height: 1.35;
+  }
+  .mail {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 18px;
+  }
+  .mail a {
+    overflow-wrap: anywhere;
+  }
+  .copy {
+    font-size: var(--c-small);
+    color: var(--mu);
+  }
+
+  .faq {
+    display: flex;
+    flex-direction: column;
+    gap: clamp(28px, 2.2vw, 56px);
+  }
+  .qa {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: 10px clamp(32px, 3vw, 80px);
+  }
+  .q {
+    font-size: var(--c-item);
+    font-weight: 400;
+    line-height: 1.3;
+    max-width: 28ch;
+  }
+  .a {
+    font-size: var(--c-body);
+    line-height: 1.75;
+    color: var(--mu);
+    max-width: 68ch;
+  }
+
+  .opts {
+    position: fixed;
+    left: var(--gutter);
+    bottom: 16px;
+    z-index: 50;
+    display: flex;
+    gap: 14px;
+    padding: 8px 12px;
+    background: var(--bg);
+    font-size: 12px;
+  }
+
+  @media (max-width: 860px) {
+    .qa {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
