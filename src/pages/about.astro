@@ -302,8 +302,11 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
     let lastTouch = 0;
     let last = performance.now();
     let swapping = false; // true while a crossfade is in flight
+    // Set once someone picks an entry (a tap on phones, or ?show= in the address):
+    // auto-play then only scrolls that entry's photos and doesn't move on from it.
+    let pinned = false;
 
-    const show = (e: number, auto = false) => {
+    const show = (e: number, auto = false, instant = false) => {
       const entry = entries[e];
       if (!entry || !entry.imgs.length || e === cur) return;
       cur = e;
@@ -322,8 +325,8 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
       // Load the new photo first (capped, so a slow one can't stall a hover), then
       // do a quick dip: the old photos only fade most of the way before the swap.
       const ready = (imgs[0].decode?.() ?? Promise.resolve()).catch(() => {});
-      const capped = Promise.race([ready, new Promise((r) => setTimeout(r, 350))]);
-      const wait = (ms: number) => new Promise((r) => setTimeout(r, reduce.matches ? 0 : ms));
+      const capped = instant ? Promise.resolve() : Promise.race([ready, new Promise((r) => setTimeout(r, 350))]);
+      const wait = (ms: number) => new Promise((r) => setTimeout(r, reduce.matches || instant ? 0 : ms));
       capped.then(() => {
         if (cur !== e) return;
         viewer.classList.add('swap');
@@ -354,11 +357,31 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
     };
 
     const nextFeatured = () => {
-      if (!featured.length) return;
+      if (!featured.length || pinned) return;
       const at = order.indexOf(cur);
       const after = featured.find((e) => order.indexOf(e) > at);
       show(after ?? featured[0], true);
     };
+
+    // ---- Remembering where you were ------------------------------------------
+    // The picked entry goes in the address as ?show=<slug> (replaceState, so no
+    // extra Back step); scroll positions go in this history entry's state. Both
+    // come back with Back/Forward and survive a reload, unlike a saved index.
+    const slugOf = (e: number) => entries[e]?.href.split('/').filter(Boolean).pop() ?? '';
+    type Saved = { y: number; side: number; pos: number; strip: boolean };
+    const remember = () => {
+      const url = new URL(location.href);
+      const slug = slugOf(cur);
+      if (slug) url.searchParams.set('show', slug);
+      const saved: Saved = { y: scrollY, side: side.scrollTop, pos: getPos(), strip: strip.matches };
+      history.replaceState({ ...(history.state ?? {}), about: saved }, '', url);
+    };
+    // Leaving for an entry (any link on the page) or the page going away.
+    document.addEventListener('click', (ev) => {
+      const a = (ev.target as HTMLElement).closest('a');
+      if (a && !ev.defaultPrevented) remember();
+    });
+    addEventListener('pagehide', remember);
 
     links.forEach((a) => {
       const e = Number(a.dataset.e);
@@ -370,7 +393,9 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
         if (noHover.matches && downOn !== e && entries[e]?.imgs.length) {
           ev.preventDefault();
           lastTouch = performance.now();
+          pinned = true;
           show(e);
+          remember();
         }
       });
     });
@@ -420,6 +445,56 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
       requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
+
+    // ---- Coming back ---------------------------------------------------------
+    const wanted = new URL(location.href).searchParams.get('show');
+    const at = wanted ? entries.findIndex((_, i) => slugOf(i) === wanted) : -1;
+    const saved = (history.state?.about ?? null) as Saved | null;
+    // We restore the scroll ourselves (after the photos are in), so the browser's
+    // own early attempt, made before the page is full height, can't land short.
+    if (saved && 'scrollRestoration' in history) history.scrollRestoration = 'manual';
+    if (at >= 0 && entries[at].imgs.length) {
+      pinned = true;
+      lastTouch = performance.now(); // hold auto-play for a moment
+      // Stop restoring the moment they scroll or touch themselves.
+      let user = false;
+      for (const ev of ['wheel', 'touchstart', 'pointerdown']) {
+        addEventListener(ev, () => (user = true), { once: true, passive: true });
+      }
+      const place = () => {
+        if (user || !saved) return;
+        side.scrollTop = saved.side;
+        if (Math.abs(scrollY - saved.y) > 2) scrollTo(0, saved.y);
+        if (saved.strip === strip.matches) {
+          pos = saved.pos;
+          setPos(saved.pos);
+        }
+      };
+      if (at !== cur) show(at, false, true);
+      else links.forEach((a) => a.classList.toggle('on', Number(a.dataset.e) === at));
+      place();
+      // The photos swap in a moment; restore again then, and once they've loaded
+      // (the strip's width depends on them), unless that took too long.
+      const settle = () => {
+        if (swapping) return requestAnimationFrame(settle);
+        place();
+        const t0 = performance.now();
+        const imgs = Array.from(stack.querySelectorAll('img'));
+        Promise.all(imgs.map((i) => i.decode?.().catch(() => {}))).then(() => {
+          if (performance.now() - t0 < 1500) place();
+        });
+      };
+      requestAnimationFrame(settle);
+    }
+    // Handed back from the back/forward cache: the page is as it was, but its
+    // clocks are stale, so don't let auto-play jump straight on.
+    addEventListener('pageshow', (ev) => {
+      if (!ev.persisted) return;
+      const now = performance.now();
+      lastTouch = shownAt = now;
+      atEndSince = 0;
+      inside = false;
+    });
   }
 </script>
 
