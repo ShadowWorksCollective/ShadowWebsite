@@ -369,19 +369,29 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
     // come back with Back/Forward and survive a reload, unlike a saved index.
     const slugOf = (e: number) => entries[e]?.href.split('/').filter(Boolean).pop() ?? '';
     type Saved = { y: number; side: number; pos: number; strip: boolean };
-    const remember = () => {
+    // pick: also record the shown entry (a tap, or leaving via a link); plain
+    // scrolling only updates the positions and leaves ?show= as it is.
+    const remember = (pick = false) => {
       const url = new URL(location.href);
       const slug = slugOf(cur);
-      if (slug) url.searchParams.set('show', slug);
+      if (pick && slug) url.searchParams.set('show', slug);
       const saved: Saved = { y: scrollY, side: side.scrollTop, pos: getPos(), strip: strip.matches };
       history.replaceState({ ...(history.state ?? {}), about: saved }, '', url);
     };
-    // Leaving for an entry (any link on the page) or the page going away.
+    // Saved as you go (a moment after scrolling stops) and on any link click,
+    // not on the way out: some browsers report the scroll as 0 by then.
+    let saveTimer = 0;
+    const saveSoon = () => {
+      clearTimeout(saveTimer);
+      saveTimer = window.setTimeout(() => remember(), 150);
+    };
+    addEventListener('scroll', saveSoon, { passive: true });
+    side.addEventListener('scroll', saveSoon, { passive: true });
+    stack.addEventListener('scroll', saveSoon, { passive: true });
     document.addEventListener('click', (ev) => {
       const a = (ev.target as HTMLElement).closest('a');
-      if (a && !ev.defaultPrevented) remember();
+      if (a && !ev.defaultPrevented) remember(true);
     });
-    addEventListener('pagehide', remember);
 
     links.forEach((a) => {
       const e = Number(a.dataset.e);
@@ -395,7 +405,7 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
           lastTouch = performance.now();
           pinned = true;
           show(e);
-          remember();
+          remember(true);
         }
       });
     });
@@ -456,35 +466,34 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
     if (at >= 0 && entries[at].imgs.length) {
       pinned = true;
       lastTouch = performance.now(); // hold auto-play for a moment
-      // Stop restoring the moment they scroll or touch themselves.
-      let user = false;
-      for (const ev of ['wheel', 'touchstart', 'pointerdown']) {
-        addEventListener(ev, () => (user = true), { once: true, passive: true });
-      }
-      const place = () => {
-        if (user || !saved) return;
-        side.scrollTop = saved.side;
-        if (Math.abs(scrollY - saved.y) > 2) scrollTo(0, saved.y);
-        if (saved.strip === strip.matches) {
-          pos = saved.pos;
-          setPos(saved.pos);
-        }
-      };
       if (at !== cur) show(at, false, true);
       else links.forEach((a) => a.classList.toggle('on', Number(a.dataset.e) === at));
-      place();
-      // The photos swap in a moment; restore again then, and once they've loaded
-      // (the strip's width depends on them), unless that took too long.
-      const settle = () => {
-        if (swapping) return requestAnimationFrame(settle);
-        place();
-        const t0 = performance.now();
-        const imgs = Array.from(stack.querySelectorAll('img'));
-        Promise.all(imgs.map((i) => i.decode?.().catch(() => {}))).then(() => {
-          if (performance.now() - t0 < 1500) place();
-        });
+    }
+    if (saved) {
+      // Keep putting the scroll back for a couple of seconds while the page fills
+      // out (fonts, photos), so it can't land short; stop the moment they touch it.
+      const t0 = performance.now();
+      let user = false;
+      const mine = () => performance.now() - t0 > 300 && (user = true);
+      for (const ev of ['wheel', 'touchstart', 'pointerdown', 'keydown']) {
+        addEventListener(ev, mine, { passive: true });
+      }
+      const place = () => {
+        if (user || performance.now() - t0 > 2500) {
+          for (const ev of ['wheel', 'touchstart', 'pointerdown', 'keydown']) removeEventListener(ev, mine);
+          return;
+        }
+        if (!swapping) {
+          if (Math.abs(side.scrollTop - saved.side) > 2) side.scrollTop = saved.side;
+          if (Math.abs(scrollY - saved.y) > 2) scrollTo(0, saved.y);
+          if (saved.strip === strip.matches && Math.abs(getPos() - saved.pos) > 2) {
+            pos = saved.pos;
+            setPos(saved.pos);
+          }
+        }
+        requestAnimationFrame(place);
       };
-      requestAnimationFrame(settle);
+      place();
     }
     // Handed back from the back/forward cache: the page is as it was, but its
     // clocks are stale, so don't let auto-play jump straight on.
