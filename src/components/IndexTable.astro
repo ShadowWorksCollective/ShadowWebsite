@@ -343,18 +343,16 @@ const active = current ?? 'all';
   .row[data-row] {
     cursor: pointer;
   }
-  /* Hover / keyboard selection: a soft tint, not a full inversion, so it sits
-     with the open entry's plain styling instead of fighting it. */
+  /* Hover / keyboard selection: full inversion (closed rows only). */
   .rows:not(.kbd) .row[data-row]:hover,
   .row[data-row]:focus-visible {
-    background: var(--ph);
+    background: var(--fg);
+    color: var(--bg);
     outline: none;
   }
-  .rows:not(.kbd) .row[data-row]:hover .t,
-  .row[data-row]:focus-visible .t {
-    text-decoration: underline;
-    text-underline-offset: 3px;
-    text-decoration-thickness: 1px;
+  .rows:not(.kbd) .row[data-row]:hover .mu,
+  .row[data-row]:focus-visible .mu {
+    color: var(--bg);
   }
   /* An open entry stays in normal colours (no big inverted block); a rule
      above and below and the larger title mark it instead. */
@@ -362,7 +360,11 @@ const active = current ?? 'all';
   .open > .row.row:hover,
   .open > .row.row:focus-visible {
     background: none;
+    color: inherit;
     border-top-color: var(--fg);
+  }
+  .open > .row.row .mu {
+    color: var(--mu);
   }
   .open > .exp {
     border-bottom: 1px solid var(--fg);
