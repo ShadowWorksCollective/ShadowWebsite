@@ -300,7 +300,6 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
       swapping = true;
       atEndSince = 0;
       links.forEach((a) => a.classList.toggle('on', Number(a.dataset.e) === e));
-      viewer.classList.add('swap');
       const imgs = entry.imgs.map((m, i) => {
         const img = new Image();
         img.src = m.s;
@@ -309,9 +308,16 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
         if (i > 1) img.loading = 'lazy';
         return img;
       });
-      const fadeOut = new Promise((r) => setTimeout(r, reduce.matches ? 0 : 280));
+      // Load the new photo first (capped, so a slow one can't stall a hover), then
+      // do a quick dip: the old photos only fade most of the way before the swap.
       const ready = (imgs[0].decode?.() ?? Promise.resolve()).catch(() => {});
-      Promise.all([fadeOut, ready]).then(() => {
+      const capped = Promise.race([ready, new Promise((r) => setTimeout(r, 350))]);
+      const wait = (ms: number) => new Promise((r) => setTimeout(r, reduce.matches ? 0 : ms));
+      capped.then(() => {
+        if (cur !== e) return;
+        viewer.classList.add('swap');
+        return wait(140);
+      }).then(() => {
         if (cur !== e) return;
         stack.replaceChildren(...imgs);
         vLink.href = entry.href;
@@ -527,14 +533,14 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
   .v-cap,
   .v-stack {
     transition:
-      opacity 0.45s ease,
-      transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+      opacity 0.3s ease,
+      transform 0.4s cubic-bezier(0.2, 0.7, 0.2, 1);
   }
   .viewer.swap .v-cap,
   .viewer.swap .v-stack {
-    opacity: 0;
-    transform: translateY(10px);
-    transition-duration: 0.28s;
+    opacity: 0.15;
+    transform: translateY(6px);
+    transition-duration: 0.14s;
   }
   @media (prefers-reduced-motion: reduce) {
     .v-cap,
