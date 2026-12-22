@@ -515,7 +515,7 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
     top: var(--pane-top);
     height: var(--pane-h);
     overflow-y: auto;
-    overscroll-behavior: contain;
+    /* No overscroll-behavior: at either end the wheel carries on to the page. */
     scrollbar-width: thin;
     scrollbar-color: var(--ln) transparent;
   }
