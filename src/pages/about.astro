@@ -8,6 +8,7 @@ import { entryAsset } from '../lib/images';
 
 const about = await getAbout();
 const data = about?.data;
+const headings = data?.headings;
 const Content = about ? (await render(about)).Content : null;
 const title = data?.title ?? 'About';
 const settings = (await getSettings()).data;
@@ -112,7 +113,7 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
       {
         Content && (
           <div class="blk">
-            <h2 class="label">Who we are</h2>
+            <h2 class="label">{headings?.body}</h2>
             <div class="prose"><Content /></div>
           </div>
         )
@@ -120,7 +121,7 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
       {
         data && data.pillars.length > 0 && (
           <div class="blk pillars">
-            <h2 class="label">Approach</h2>
+            <h2 class="label">{headings?.pillars}</h2>
             <ol>
               {data.pillars.map((p, i) => (
                 <li>
@@ -135,7 +136,7 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
       {
         practices.length > 0 && (
           <div class="blk do">
-            <h2 class="label">What we do</h2>
+            <h2 class="label">{headings?.practices}</h2>
             {practices.map((p) => (
               <article>
                 <h3><a href={p.href} class="hl">{p.title}</a></h3>
@@ -172,7 +173,7 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
       {
         featuredLinks.length > 0 && (
           <section class="blk">
-            <h2 class="label">Featured works</h2>
+            <h2 class="label">{headings?.featured}</h2>
             <ul class="vlist">
               {featuredLinks.map((l) => (
                 <li>
@@ -188,7 +189,7 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
       {
         timeline.length > 0 && (
           <section class="blk">
-            <h2 class="label">Timeline</h2>
+            <h2 class="label">{headings?.timeline}</h2>
             {timeline.map(([year, links]) => (
               <div class="yr">
                 <h3 class="yn">{year} <span class="mu yc">{links.length}</span></h3>
@@ -209,8 +210,8 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
       {
         (
           [
-            ['Worked with · venues', venueList],
-            ['Worked with · artists + crews', artistList],
+            [headings?.venues, venueList],
+            [headings?.artists, artistList],
           ] as const
         ).map(
           ([label, list], k) =>
@@ -248,7 +249,7 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
   }
 
   <section class="cta">
-    <a href="/contact" class="cta-link">Work with us →</a>
+    <a href="/contact" class="cta-link">{headings?.cta} <span aria-hidden="true">→</span></a>
     {settings.contactEmail && <a href={`mailto:${settings.contactEmail}`} class="hl mu">{settings.contactEmail}</a>}
   </section>
 

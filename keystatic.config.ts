@@ -88,6 +88,10 @@ const relevantWorks = fields.array(
   }
 );
 
+// One of the About page's section headings.
+const heading = (label: string, defaultValue: string) =>
+  fields.text({ label, defaultValue, validation: { length: { min: 1 } } });
+
 export default config({
   storage: { kind: 'local' },
   ui: {
@@ -233,6 +237,7 @@ export default config({
       path: 'src/content/settings/site',
       format: { data: 'yaml' },
       schema: {
+        indexTitle: fields.text({ label: 'Homepage index heading', defaultValue: 'Index', validation: { length: { min: 1 } } }),
         heroHeadline: fields.text({ label: 'Hero headline', validation: { length: { min: 1 } } }),
         heroTagline: fields.text({ label: 'Hero tagline', multiline: true }),
         heroPoster: fields.image({ label: 'Hero poster image', validation: { isRequired: true } }),
@@ -402,6 +407,19 @@ export default config({
             text: fields.text({ label: 'Text', multiline: true }),
           }),
           { label: 'What we do', itemLabel: (p) => p.fields.title.value }
+        ),
+        headings: fields.object(
+          {
+            body: heading('Above the body text', 'Who we are'),
+            pillars: heading('Above the numbered points', 'Approach'),
+            practices: heading('Above what we do', 'What we do'),
+            featured: heading('List: featured', 'Featured works'),
+            timeline: heading('List: timeline', 'Timeline'),
+            venues: heading('List: venues', 'Worked with · venues'),
+            artists: heading('List: artists', 'Worked with · artists + crews'),
+            cta: heading('Link at the bottom', 'Work with us'),
+          },
+          { label: 'Section headings' }
         ),
         body: fields.markdoc({ label: 'Body ("Who we are")' }),
       },
