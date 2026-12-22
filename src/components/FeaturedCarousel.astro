@@ -34,7 +34,7 @@ const { items } = Astro.props;
                     alt={it.imageAlt}
                     widths={[400, 700, 1000, 1400]}
                     sizes={`${Math.round(640 * ar)}px`}
-                    loading={i < 3 ? 'eager' : 'lazy'}
+                    loading="eager"
                     draggable="false"
                   />
                   <span class="car-tag">
@@ -58,11 +58,12 @@ const { items } = Astro.props;
 <script>
   type SW = { tweaks: { carouselSpeed: number } };
 
-  // One number, `pos`, says how far the strip has travelled. The track is
-  // drawn at -(pos mod one set's width), with enough copies after it to fill
-  // the screen, so it loops forever both ways with no jump to hide. Drag,
-  // swipe and wheel all just change `pos`; a fling slows down
-  // and blends back into the slow auto-drift.
+  // One number, `pos`, says how far the strip has travelled. Each item is
+  // drawn at its own place minus `pos`, wrapped round the strip, so it loops
+  // forever both ways with no jump to hide. Moving each item on its own (not
+  // one huge strip) keeps phones from dropping and redrawing the photos.
+  // Drag, swipe and wheel all just change `pos`; a fling slows down and
+  // blends back into the slow auto-drift.
   function init(root: HTMLElement) {
     const el = root.querySelector<HTMLElement>('[data-scroll]')!;
     const track = root.querySelector<HTMLElement>('[data-track]')!;
@@ -72,6 +73,9 @@ const { items } = Astro.props;
 
     let unit = 0; // width of one set
     let lefts: number[] = []; // where each item starts within a set
+    let items: { node: HTMLElement; left: number }[] = []; // every item, copies included
+    let loop = 0; // width of all items: they wrap round this
+    let widest = 0;
     let pos = 0;
     let vel = 0; // px per ms
     let ramp = 0; // 0..1 share of the auto-drift
@@ -83,24 +87,36 @@ const { items } = Astro.props;
     let builtFor = -1;
     let last = performance.now();
 
-    const mod = (n: number) => ((n % unit) + unit) % unit;
+    const mod = (n: number, m = unit) => ((n % m) + m) % m;
     const hold = (ms: number) => {
       idle = performance.now() + ms;
       tween = null;
+    };
+
+    // Snapped to whole device pixels so the photos don't shimmer as they move.
+    const draw = () => {
+      if (unit <= 0) return;
+      const dpr = window.devicePixelRatio || 1;
+      for (const it of items) {
+        const x = mod(it.left - pos + widest, loop) - widest;
+        it.node.style.transform = `translate3d(${Math.round((x - it.left) * dpr) / dpr}px,0,0)`;
+      }
     };
 
     const build = () => {
       if (el.clientWidth === builtFor) return; // ignore height-only resizes (mobile URL bar)
       builtFor = el.clientWidth;
       track.querySelectorAll('[data-clone]').forEach((n) => n.remove());
+      originals.forEach((n) => (n.style.transform = ''));
       const x = (n: Element) => n.getBoundingClientRect().left;
-      const pad = parseFloat(getComputedStyle(track).paddingLeft);
-      const end = originals[originals.length - 1].getBoundingClientRect().right;
-      unit = end - x(originals[0]);
+      const first = x(originals[0]);
+      unit = originals[originals.length - 1].getBoundingClientRect().right - first;
       if (unit <= 0) return;
-      lefts = originals.map((n) => x(n) - x(originals[0]));
-      const copies = Math.ceil((el.clientWidth + pad) / unit) + 1;
-      for (let r = 0; r < copies; r++) {
+      lefts = originals.map((n) => x(n) - first);
+      widest = Math.max(...originals.map((n) => n.getBoundingClientRect().width));
+      // Enough copies that the screen plus one item is always covered.
+      const sets = Math.max(1, Math.ceil((el.clientWidth + widest) / unit));
+      for (let r = 1; r < sets; r++) {
         for (const node of originals) {
           const c = node.cloneNode(true) as HTMLElement;
           c.dataset.clone = '';
@@ -109,6 +125,12 @@ const { items } = Astro.props;
           track.appendChild(c);
         }
       }
+      loop = sets * unit;
+      items = (Array.from(track.children) as HTMLElement[]).map((node, i) => ({
+        node,
+        left: lefts[i % originals.length] + Math.floor(i / originals.length) * unit,
+      }));
+      draw();
     };
 
     const tick = (now: number) => {
@@ -128,7 +150,7 @@ const { items } = Astro.props;
         vel = target + (vel - target) * Math.exp(-dt / 350);
         pos += vel * dt;
       }
-      if (unit > 0) track.style.transform = `translate3d(${-mod(pos)}px,0,0)`;
+      draw();
       requestAnimationFrame(tick);
     };
 
@@ -151,8 +173,9 @@ const { items } = Astro.props;
       }
       pos -= dx;
       drag.x = e.clientX;
+      draw(); // follow the finger now, not a frame later
       drag.samples.push([e.timeStamp, e.clientX]);
-      if (drag.samples.length > 5) drag.samples.shift();
+      while (drag.samples.length > 2 && e.timeStamp - drag.samples[0][0] > 100) drag.samples.shift();
     });
     const release = (e: PointerEvent) => {
       if (!drag || e.pointerId !== drag.id) return;
@@ -251,7 +274,7 @@ const { items } = Astro.props;
     overflow: hidden;
     touch-action: pan-y;
   }
-  .looping .car-track {
+  .looping .car-item {
     will-change: transform;
   }
   .car-scroll.dragging {
@@ -284,8 +307,10 @@ const { items } = Astro.props;
     pointer-events: none;
     transition: transform 0.8s;
   }
-  .car-item:hover .car-img :global(img) {
-    transform: scale(1.03);
+  @media (hover: hover) {
+    .car-item:hover .car-img :global(img) {
+      transform: scale(1.03);
+    }
   }
   .car-cap {
     display: flex;
