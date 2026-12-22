@@ -123,6 +123,7 @@ const ratio = (m: Visual) => (m.type === 'image' ? `${m.image.width} / ${m.image
         ),
       )
     }
+    <div class="room" data-room aria-hidden="true"></div>
   </aside>
 
   <div class="media">
@@ -266,33 +267,46 @@ const ratio = (m: Visual) => (m.type === 'image' ? `${m.image.width} / ${m.image
       return a[to] + ((b[to] - a[to]) * (v - a[from])) / (b[from] - a[from] || 1);
     };
 
+    const room = side.querySelector<HTMLElement>('[data-room]')!;
+    const mediaCol = detail.querySelector<HTMLElement>('.media')!;
     const measure = () => {
-      detail.style.minHeight = '';
+      detail.style.minHeight = mediaCol.style.paddingBottom = room.style.height = '';
       side.classList.toggle('linked', wide.matches);
       stops = [];
       if (!wide.matches) return;
+      const pin = parseFloat(getComputedStyle(side).top) || 0;
+      const pageY = (el: HTMLElement) => el.getBoundingClientRect().top + scrollY - pin;
+      const pairs = markers.flatMap((m) => {
+        const h = heads.get(m.id);
+        return h ? [{ m, h }] : [];
+      });
+      // Room under the text, so the last chapter's heading can reach the top.
+      const lastHead = pairs.at(-1)?.h;
+      if (lastHead) room.style.height = `${Math.max(0, lastHead.offsetTop - 8 - (side.scrollHeight - side.clientHeight))}px`;
       // Few images, long text: leave enough page to read the text at normal speed.
       detail.style.minHeight = `${side.scrollHeight}px`;
+      const end = () =>
+        Math.min(
+          detail.getBoundingClientRect().bottom + scrollY - pin - side.clientHeight,
+          document.documentElement.scrollHeight - innerHeight,
+        );
+      // Room under the images, so the last chapter can reach the top there too.
+      const lastMarker = pairs.at(-1)?.m;
+      if (lastMarker) mediaCol.style.paddingBottom = `${Math.max(0, pageY(lastMarker) - end())}px`;
+
       const max = side.scrollHeight - side.clientHeight;
-      const pin = parseFloat(getComputedStyle(side).top) || 0;
-      const box = detail.getBoundingClientRect();
-      const start = Math.max(0, box.top + scrollY - pin);
-      const end = Math.min(
-        box.bottom + scrollY - pin - side.clientHeight,
-        document.documentElement.scrollHeight - innerHeight,
-      );
+      const start = Math.max(0, pageY(detail));
+      const stop = end();
       stops = [[start, 0]];
-      if (max > 0 && end > start) {
-        for (const m of markers) {
-          const h = heads.get(m.id);
-          if (!h) continue;
-          const y = m.getBoundingClientRect().top + scrollY - pin;
+      if (max > 0 && stop > start) {
+        for (const { m, h } of pairs) {
+          const y = pageY(m);
           const t = Math.min(max, h.offsetTop - 8); // offsetTop is within .side (it is sticky)
           const last = stops.at(-1)!;
-          // Skip a chapter that can't reach the top, or is out of order in the text.
-          if (y > last[0] && y < end && t >= last[1]) stops.push([y, t]);
+          // Skip a chapter that is out of order in the text.
+          if (y > last[0] && y <= stop && t >= last[1]) stops.push([y, t]);
         }
-        stops.push([end, max]);
+        if (stop > stops.at(-1)![0]) stops.push([stop, max]);
       }
     };
 
@@ -360,6 +374,11 @@ const ratio = (m: Visual) => (m.type === 'image' ? `${m.image.width} / ${m.image
   /* Moved by the page scroll (script above), never by itself. */
   .side.linked {
     overflow: hidden;
+  }
+  /* Set by the script: extra room under the text so the last chapter can line up. */
+  .room {
+    flex-shrink: 0;
+    margin-top: -28px;
   }
   .back {
     align-self: flex-start;
