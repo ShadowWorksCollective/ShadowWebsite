@@ -33,6 +33,19 @@ const hoverOnlyWhereSupported = {
   },
 };
 
+// Visual editor (@ave/astro): loaded only for `astro dev`, so builds never import it, and the site
+// still works if the package is removed. Requirements: docs/REQUIREMENTS.md there.
+const visualEditorIntegrations = [];
+if (process.argv.includes('dev')) {
+  try {
+    const { default: visualEditor } = await import('@ave/astro');
+    visualEditorIntegrations.push(visualEditor());
+  } catch (err) {
+    // Only tolerate the editor package itself being absent; any other error is a real bug.
+    if (err?.code !== 'ERR_MODULE_NOT_FOUND' || !String(err.message).includes("'@ave/astro'")) throw err;
+  }
+}
+
 // https://astro.build/config
 export default defineConfig({
   site: 'https://shadowworks.studio',
@@ -45,5 +58,5 @@ export default defineConfig({
   vite: {
     css: { postcss: { plugins: [hoverOnlyWhereSupported] } },
   },
-  integrations: [react(), markdoc(), sitemap(), ...(enableKeystatic ? [keystatic()] : [])],
+  integrations: [react(), markdoc(), sitemap(), ...(enableKeystatic ? [keystatic()] : []), ...visualEditorIntegrations],
 });

@@ -1,0 +1,10 @@
+---
+// Added with the visual editor, but the site's own. In the layout's <head>:
+// Every content image with a focus point (coverCrop.focus, gallery item crop.focus) then keeps
+// that point in view wherever it is shown with object-fit: cover — thumbnails, heroes, cards —
+// with no other template change. See src/lib/image-crops.ts. Site-owned; the editor never
+// imports it. Remove it and images go back to centre crops.
+import { focusCss } from '../lib/image-crops';
+const css = await focusCss();
+---
+{css && <style is:inline data-focus-points set:html={css} />}

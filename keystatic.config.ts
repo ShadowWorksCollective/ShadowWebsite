@@ -62,6 +62,7 @@ const gallery = fields.array(
       description: 'Used when Type = Image. Stored next to the entry.',
       // no `directory` => co-located with the entry; value is just the filename.
     }),
+    crop: fields.ignored(), // crop set by the visual editor; kept as-is on save
     alt: fields.text({ label: 'Alt text (for Image items)' }),
     provider: fields.select({
       label: 'Provider (for Video items)',
@@ -137,6 +138,7 @@ export default config({
           label: 'Cover image',
           validation: { isRequired: true },
         }),
+        coverCrop: fields.ignored(), // crop set by the visual editor; kept as-is on save
         coverAlt: fields.text({
           label: 'Cover alt text',
           validation: { length: { min: 1 } },
@@ -201,6 +203,7 @@ export default config({
         }),
         relevantWorks,
         poster: fields.image({ label: 'Poster (optional)' }),
+        posterCrop: fields.ignored(), // crop set by the visual editor; kept as-is on save
         posterAlt: fields.text({ label: 'Poster alt text (if poster set)' }),
         posterCaption: fields.text({ label: 'Poster caption (optional)' }),
         gallery,
@@ -233,6 +236,7 @@ export default config({
           validation: { length: { min: 1 } },
         }),
         cover: fields.image({ label: 'Cover image', validation: { isRequired: true } }),
+        coverCrop: fields.ignored(), // crop set by the visual editor; kept as-is on save
         coverAlt: fields.text({ label: 'Cover alt text', validation: { length: { min: 1 } } }),
         coverCaption: fields.text({ label: 'Cover caption (optional)' }),
         gallery,
@@ -259,6 +263,7 @@ export default config({
         heroHeadline: fields.text({ label: 'Hero headline', validation: { length: { min: 1 } } }),
         heroTagline: fields.text({ label: 'Hero tagline', multiline: true }),
         heroPoster: fields.image({ label: 'Hero poster image', validation: { isRequired: true } }),
+        heroPosterCrop: fields.ignored(), // crop set by the visual editor; kept as-is on save
         heroPosterAlt: fields.text({ label: 'Hero poster alt text', validation: { length: { min: 1 } } }),
         heroVideoSrc: fields.text({
           label: 'Hero video (mp4) path',
@@ -382,6 +387,7 @@ export default config({
           multiline: true,
         }),
         image: fields.image({ label: 'Lead image (optional)' }),
+        imageCrop: fields.ignored(), // crop set by the visual editor; kept as-is on save
         imageAlt: fields.text({ label: 'Lead image alt text' }),
         imageCaption: fields.text({ label: 'Lead image caption (optional)' }),
         quoteTitle: fields.text({ label: 'Pull quote heading (optional)' }),

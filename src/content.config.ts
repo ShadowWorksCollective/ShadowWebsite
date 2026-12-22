@@ -30,6 +30,7 @@ const galleryItem = z.object({
   // Crop of a full-width image. auto = 16:9 (3:2 for the first image, own shape for portraits).
   shape: z.enum(['auto', 'wide', 'cinema', 'classic', 'tall', 'natural']).default('auto'),
   src: opt(z.string()), // co-located filename, e.g. "gallery-1.jpg"
+  crop: z.any().optional(), // crop set by the visual editor
   alt: opt(z.string()),
   provider: opt(z.enum(['youtube', 'vimeo'])),
   videoId: opt(z.string()),
@@ -45,6 +46,7 @@ const works = defineCollection({
     year: z.coerce.number(),
     shortDescription: z.string(), // explicit field — NOT parsed from a heading
     cover: z.string(), // co-located filename, resolved via lib/images.ts
+    coverCrop: z.any().optional(), // crop set by the visual editor
     coverAlt: z.string().min(1, { error: 'Cover alt text is required.' }),
     coverCaption: opt(z.string()),
     gallery: z.array(galleryItem).default([]),
@@ -74,6 +76,7 @@ const events = defineCollection({
     // SINGLE source of truth for the works <-> events relationship.
     relevantWorks: z.array(reference('works')).default([]),
     poster: opt(z.string()),
+    posterCrop: z.any().optional(), // crop set by the visual editor
     posterAlt: opt(z.string()),
     posterCaption: opt(z.string()),
     gallery: z.array(galleryItem).default([]),
@@ -93,6 +96,7 @@ const commissions = defineCollection({
     year: z.coerce.number(),
     shortDescription: z.string(),
     cover: z.string(),
+    coverCrop: z.any().optional(), // crop set by the visual editor
     coverAlt: z.string().min(1, { error: 'Cover alt text is required.' }),
     coverCaption: opt(z.string()),
     gallery: z.array(galleryItem).default([]),
@@ -111,6 +115,7 @@ const settings = defineCollection({
     heroHeadline: z.string(),
     heroTagline: opt(z.string()),
     heroPoster: z.string(), // co-located filename in src/content/settings/
+    heroPosterCrop: z.any().optional(), // crop set by the visual editor
     heroPosterAlt: z.string().min(1, { error: 'Hero poster alt text is required.' }),
     heroVideoSrc: opt(z.string()), // optional self-hosted loop in public/ (mp4)
     heroVideoWebm: opt(z.string()), // optional webm source in public/
@@ -164,6 +169,7 @@ const about = defineCollection({
     title: z.string().default('About'),
     intro: opt(z.string()),
     image: opt(z.string()), // co-located filename in src/content/about/
+    imageCrop: z.any().optional(), // crop set by the visual editor
     imageAlt: opt(z.string()),
     imageCaption: opt(z.string()),
     quoteTitle: opt(z.string()),

@@ -8,6 +8,7 @@ import { getDesign, getSettings } from '../lib/queries';
 import { entryAsset } from '../lib/images';
 import type { ImageMetadata } from 'astro';
 import { siteGraph, type JsonLd } from '../lib/schema';
+import FocusPoints from '../components/FocusPoints.astro';
 
 interface Props {
   title?: string;
@@ -66,6 +67,7 @@ const design = await getDesign(); // site-wide look: src/content/settings/design
         });
       </script>
     )}
+    <FocusPoints />
   </head>
   <body>
     <a href="#main" class="skip-link">Skip to content</a>
