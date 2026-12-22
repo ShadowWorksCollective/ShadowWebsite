@@ -54,7 +54,8 @@ column follows the images chapter by chapter, and 2+ chapters get a chapter list
 
 ### About and Contact
 About is mostly structured fields (`intro`, lead `image`, `pillars`, `quote`, `practices`
-that link to each part of the archive); the Markdoc body is the "Who we are" text. Contact
+that link to each part of the archive); the Markdoc body is the "Who we are" text. Its section
+headings are fields too (`headings`), and so is the homepage table's (`indexTitle` in Site settings). Contact
 reads Site settings, including `enquiries` (each becomes a pre-filled mailto card).
 
 ### Event dates

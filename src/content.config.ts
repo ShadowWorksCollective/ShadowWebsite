@@ -104,6 +104,7 @@ const commissions = defineCollection({
 const settings = defineCollection({
   loader: glob({ pattern: 'site.yaml', base: './src/content/settings' }),
   schema: z.object({
+    indexTitle: z.string().default('Index'), // heading of the homepage's archive table
     heroHeadline: z.string(),
     heroTagline: opt(z.string()),
     heroPoster: z.string(), // co-located filename in src/content/settings/
@@ -176,6 +177,19 @@ const about = defineCollection({
         }),
       )
       .default([]),
+    // The page's own section headings (and the link at the bottom).
+    headings: z
+      .object({
+        body: z.string().default('Who we are'),
+        pillars: z.string().default('Approach'),
+        practices: z.string().default('What we do'),
+        featured: z.string().default('Featured works'),
+        timeline: z.string().default('Timeline'),
+        venues: z.string().default('Worked with · venues'),
+        artists: z.string().default('Worked with · artists + crews'),
+        cta: z.string().default('Work with us'),
+      })
+      .prefault({}),
   }),
 });
 

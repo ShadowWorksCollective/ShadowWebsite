@@ -16,5 +16,5 @@ const rows = await getIndexRows();
   <h1 class="visually-hidden">ShadowWorks</h1>
   <p class="intro">{intro}</p>
   <FeaturedCarousel items={featured} />
-  <IndexTable rows={rows} filters live />
+  <IndexTable rows={rows} heading={settings.data.indexTitle} filters live />
 </BaseLayout>
