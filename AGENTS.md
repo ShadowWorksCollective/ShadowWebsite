@@ -47,8 +47,8 @@ Works, events and commissions all have a `gallery`: a flat list of Image, Video 
 items shown top to bottom in the right-hand column of the detail page. Each image/video has
 a `layout` (`auto` | `large` | `half` | `carousel`); consecutive `carousel` items share one
 swipeable strip, and two `half` items sit side by side. A Text item with a `heading` starts
-a **chapter**: if a heading in the body has the same words, the (separately scrolling) text
-column follows the images chapter by chapter, and 2+ chapters get a chapter list. See
+a **chapter**: the text column moves in step with the images as the page scrolls, and if a heading
+in the body has the same words the two line up at that chapter. 2+ chapters get a chapter list. See
 `works/a-moment-of-reflection` for an example. Covers/posters take a `coverCaption` /
 `posterCaption`.
 

@@ -410,6 +410,19 @@ const quotePhoto = rows.find((r) => r.featured && r.image && r.kind === 'event')
       }
     }
 
+    // One swipe runs on from a pane to the page: browsers keep a swipe in the pane it
+    // started in, so once that pane can't move, hand the rest of it to the page.
+    for (const pane of [viewer, side]) {
+      pane.addEventListener('wheel', (ev) => {
+        if (strip.matches || ev.ctrlKey || !ev.deltaY) return;
+        const room = ev.deltaY > 0 ? pane.scrollHeight - pane.clientHeight - pane.scrollTop : pane.scrollTop;
+        if (room > 1) return;
+        if (ev.cancelable) ev.preventDefault();
+        const unit = ev.deltaMode === 1 ? 16 : ev.deltaMode === 2 ? innerHeight : 1;
+        scrollBy({ top: ev.deltaY * unit, behavior: 'instant' });
+      }, { passive: false });
+    }
+
     // Speed eases up to SPEED (and back down when paused or near the bottom),
     // rather than starting and stopping dead.
     const RAMP_IN = 2500; // ms to ease up to full speed
