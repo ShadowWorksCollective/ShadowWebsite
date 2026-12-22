@@ -373,37 +373,13 @@ export default config({
         image: fields.image({ label: 'Lead image (optional)' }),
         imageAlt: fields.text({ label: 'Lead image alt text' }),
         imageCaption: fields.text({ label: 'Lead image caption (optional)' }),
-        pillars: fields.array(
-          fields.object({
-            title: fields.text({ label: 'Title' }),
-            text: fields.text({ label: 'Text', multiline: true }),
-          }),
-          {
-            label: 'Approach',
-            description: 'Short numbered points shown side by side (three works best).',
-            itemLabel: (p) => p.fields.title.value,
-          }
-        ),
         quoteTitle: fields.text({ label: 'Pull quote heading (optional)' }),
         quote: fields.text({ label: 'Pull quote (optional)', multiline: true }),
-        practices: fields.array(
-          fields.object({
-            kind: fields.select({
-              label: 'Links to',
-              description: 'Shows that part of the archive: a count, a link and a few images.',
-              options: [
-                { label: 'Events', value: 'event' },
-                { label: 'Works', value: 'work' },
-                { label: 'Commissions', value: 'commission' },
-              ],
-              defaultValue: 'event',
-            }),
-            title: fields.text({ label: 'Title' }),
-            text: fields.text({ label: 'Text', multiline: true }),
-          }),
-          { label: 'What we do', itemLabel: (p) => p.fields.title.value }
-        ),
-        body: fields.markdoc({ label: 'Body ("Who we are")' }),
+        body: fields.markdoc({
+          label: 'Body',
+          description:
+            'The page text. Each ## heading starts a section (Who we are, Approach, What we do); ### headings are its items. Items in a section are numbered unless their heading is a link.',
+        }),
       },
     }),
   },

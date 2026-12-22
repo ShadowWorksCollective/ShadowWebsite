@@ -164,18 +164,8 @@ const about = defineCollection({
     image: opt(z.string()), // co-located filename in src/content/about/
     imageAlt: opt(z.string()),
     imageCaption: opt(z.string()),
-    pillars: z.array(z.object({ title: z.string(), text: z.string() })).default([]),
     quoteTitle: opt(z.string()),
     quote: opt(z.string()),
-    practices: z
-      .array(
-        z.object({
-          kind: z.enum(['event', 'work', 'commission']),
-          title: z.string(),
-          text: z.string(),
-        }),
-      )
-      .default([]),
   }),
 });
 
