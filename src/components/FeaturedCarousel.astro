@@ -58,11 +58,11 @@ const { items } = Astro.props;
   type SW = { tweaks: { carouselSpeed: number } };
 
   // The strip scrolls natively (the phone's own smooth swipe and momentum).
-  // It holds several copies of the set and starts in the middle one, so it
-  // feels endless both ways; once it's been still a moment it quietly hops
-  // back to the same picture in the middle copy. Desktop also gets a slow
+  // It holds copies of the set and starts in the middle one; whenever it comes
+  // to rest (finger up, momentum finished) it hops back to the same picture in
+  // the middle copy, which you can't see. So it never reaches an end. Desktop also gets a slow
   // auto-drift and mouse drag; phones don't drift, so nothing fights a swipe.
-  const SETS = 7;
+  const SETS = 15; // copies; the reset below keeps you near the middle
 
   function init(root: HTMLElement) {
     const el = root.querySelector<HTMLElement>('[data-scroll]')!;
@@ -124,6 +124,7 @@ const { items } = Astro.props;
       if (Math.abs(el.scrollLeft - pos) > 2) pos = el.scrollLeft; // moved by hand
       if (ramp > 0) {
         pos += (speed * ramp * ramp * (3 - 2 * ramp) * dt) / 16.67;
+        if (pos >= home + unit) pos -= unit; // same picture, one copy back
         el.scrollLeft = pos;
       }
       requestAnimationFrame(tick);
@@ -137,7 +138,7 @@ const { items } = Astro.props;
         if (drag || ramp > 0) return;
         busyUntil = performance.now() + 2000;
         clearTimeout(settle);
-        settle = window.setTimeout(recentre, 1500);
+        settle = window.setTimeout(recentre, 200); // still for 0.2s = at rest
       },
       { passive: true },
     );
@@ -145,7 +146,7 @@ const { items } = Astro.props;
     const untouch = () => {
       touching = false;
       clearTimeout(settle);
-      settle = window.setTimeout(recentre, 1500);
+      settle = window.setTimeout(recentre, 200);
     };
     el.addEventListener('touchend', untouch, { passive: true });
     el.addEventListener('touchcancel', untouch, { passive: true });
@@ -176,7 +177,7 @@ const { items } = Astro.props;
       el.classList.remove('dragging');
       busyUntil = performance.now() + 1500;
       clearTimeout(settle);
-      settle = window.setTimeout(recentre, 1500);
+      settle = window.setTimeout(recentre, 200);
     });
     el.addEventListener(
       'click',
