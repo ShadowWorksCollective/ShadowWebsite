@@ -254,6 +254,7 @@ const ratio = (m: Visual) => (m.type === 'image' ? `${m.image.width} / ${m.image
     const links = [...side.querySelectorAll<HTMLAnchorElement>('[data-ch]')];
     const wide = matchMedia('(min-width: 861px)');
     let current: string | null = null;
+    let followed: string | null = null; // the chapter the text column last moved to
     let userScrolledSide = 0;
     side.addEventListener('wheel', () => (userScrolledSide = Date.now()), { passive: true });
     side.addEventListener('touchmove', () => (userScrolledSide = Date.now()), { passive: true });
@@ -262,13 +263,17 @@ const ratio = (m: Visual) => (m.type === 'image' ? `${m.image.width} / ${m.image
       const line = innerHeight * 0.45;
       let id: string | null = null;
       for (const m of markers) if (m.getBoundingClientRect().top < line) id = m.id;
-      if (id === current) return;
-      current = id;
-      links.forEach((a) => a.classList.toggle('on', a.dataset.ch === id));
-      heads.forEach((h, k) => h.classList.toggle('on', k === id));
+      if (id !== current) {
+        current = id;
+        links.forEach((a) => a.classList.toggle('on', a.dataset.ch === id));
+        heads.forEach((h, k) => h.classList.toggle('on', k === id));
+      }
+      // Leave the text alone while it is being scrolled by hand; a chapter change
+      // missed meanwhile is caught up on the next page scroll after that.
+      if (id === followed || !wide.matches || Date.now() - userScrolledSide < 1200) return;
+      followed = id;
       const h = id ? heads.get(id) : null;
-      if (!wide.matches || Date.now() - userScrolledSide < 1200) return;
-      if (h) side.scrollTo({ top: h.offsetTop - side.offsetTop - 8, behavior: 'smooth' });
+      if (h) side.scrollTo({ top: h.offsetTop - 8, behavior: 'smooth' }); // offsetTop is within .side (it is sticky)
       else if (!id) side.scrollTo({ top: 0, behavior: 'smooth' });
     };
     let raf = 0;
@@ -298,7 +303,8 @@ const ratio = (m: Visual) => (m.type === 'image' ? `${m.image.width} / ${m.image
     top: calc(var(--hdr, 0px) + 16px);
     max-height: calc(100dvh - var(--hdr, 0px) - 32px);
     overflow-y: auto;
-    overscroll-behavior: contain;
+    /* No overscroll-behavior here: at either end (or when the text is short) the
+       wheel has to carry on to the page, or the images get stuck. */
     scrollbar-width: thin;
     scrollbar-color: var(--ln) transparent;
     padding-right: 12px;
