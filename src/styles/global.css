@@ -1,5 +1,5 @@
 /* ShadowWorks — "Index". Black & white only: colour comes from the photos.
-   Values that the tweaks panel can change (font, sizes, carousel…) are CSS
+   Values in src/content/settings/design.yaml (font, sizes, carousel…) are CSS
    custom properties / data attributes set on <html> by BaseLayout. */
 
 :root {
@@ -70,7 +70,7 @@ body {
 }
 :root[data-case='lower'] body { text-transform: lowercase; }
 :root[data-case='upper'] body { text-transform: uppercase; }
-/* Long-form text stays readable whatever the case tweak. */
+/* Long-form text stays readable whatever the letter case setting. */
 :root body .prose { text-transform: none; letter-spacing: 0; }
 
 img,

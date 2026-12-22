@@ -55,8 +55,6 @@ const { items } = Astro.props;
 }
 
 <script>
-  type SW = { tweaks: { carouselSpeed: number } };
-
   // The strip scrolls natively (the phone's own smooth swipe and momentum).
   // It holds copies of the set and starts in the middle one; whenever it comes
   // to rest (finger up, momentum finished) it hops back to the same picture in
@@ -118,7 +116,7 @@ const { items } = Astro.props;
     const tick = (now: number) => {
       const dt = Math.min(64, now - last);
       last = now;
-      const speed = (window as unknown as { __sw?: SW }).__sw?.tweaks.carouselSpeed ?? 0.5;
+      const speed = Number(document.documentElement.dataset.carSpeed ?? 0.5); // design.yaml: carouselSpeed
       const auto = desktop.matches && !reduce.matches && !hover && !drag && now > busyUntil && speed > 0;
       ramp = auto ? Math.min(1, ramp + dt / 2500) : 0;
       if (Math.abs(el.scrollLeft - pos) > 2) pos = el.scrollLeft; // moved by hand
@@ -200,7 +198,8 @@ const { items } = Astro.props;
       }, 150);
     };
     window.addEventListener('resize', () => rebuild());
-    document.addEventListener('sw:tweaks', () => rebuild(true));
+    // The visual editor previews height and gap live: measure the loop again.
+    if (import.meta.env.DEV) document.addEventListener('ave:design', () => rebuild(true));
 
     build();
     requestAnimationFrame(tick);
@@ -279,7 +278,7 @@ const { items } = Astro.props;
     color: var(--bg);
   }
 
-  /* Caption tweak: overlay = inverted tag on the photo (A4); none = image only. */
+  /* Captions setting: overlay = inverted tag on the photo (A4); none = image only. */
   .car-tag {
     display: none;
     position: absolute;

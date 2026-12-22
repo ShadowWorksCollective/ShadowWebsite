@@ -3,9 +3,8 @@ import '../styles/global.css';
 import SEO from '../components/SEO.astro';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
-import TweaksPanel from '../components/TweaksPanel.astro';
-import { TWEAK_DEFAULTS, FONT_FAMILIES } from '../lib/tweaks';
-import { getSettings } from '../lib/queries';
+import { fontUrls, htmlAttrs } from '../lib/design';
+import { getDesign, getSettings } from '../lib/queries';
 import { entryAsset } from '../lib/images';
 import type { ImageMetadata } from 'astro';
 
@@ -20,13 +19,11 @@ const { title, description, article } = Astro.props;
 // Pages without their own image share the homepage hero poster.
 const settings = await getSettings();
 const image = Astro.props.image ?? entryAsset(settings, settings.data.heroPoster);
-const defaults = TWEAK_DEFAULTS;
-const fonts = FONT_FAMILIES;
-const dev = import.meta.env.DEV;
+const design = await getDesign(); // site-wide look: src/content/settings/design.yaml
 ---
 
 <!doctype html>
-<html lang="en" data-theme={defaults.theme}>
+<html lang="en" {...htmlAttrs(design)}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -38,64 +35,23 @@ const dev = import.meta.env.DEV;
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <SEO title={title} description={description} image={image} article={article} />
-    <!-- Applies the design tweaks before first paint (no flash). -->
-    <script is:inline define:vars={{ defaults, fonts, dev }}>
-      (function () {
-        var d = document.documentElement;
-        var ls = {
-          get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
-          set: function (k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} },
-        };
-        // The tweaks panel is a local-dev tool only (npm run dev).
-        var enabled = dev;
-        var saved = {};
-        if (enabled) { try { saved = JSON.parse(ls.get('sw-tweaks') || '{}'); } catch (e) {} }
-
-        function apply(t) {
-          var s = d.style;
-          d.dataset.font = t.font;
-          d.dataset.case = t.textCase;
-          d.dataset.captions = t.captions;
-          d.dataset.numbered = String(!!t.numbered);
-          d.dataset.counts = t.counts;
-          d.dataset.thumbs = String(!!t.thumbs);
-          d.dataset.detailFont = t.detailFont;
-          d.dataset.media = t.media;
-          s.setProperty('--fs', t.fontSize + 'px');
-          s.setProperty('--intro', t.introSize + 'px');
-          s.setProperty('--intro-w', String(t.introWeight));
-          s.setProperty('--track', t.tracking + 'em');
-          s.setProperty('--gutter', t.gutter + 'px');
-          s.setProperty('--car-h', t.carouselHeight + 'px');
-          s.setProperty('--car-gap', t.carouselGap + 'px');
-          s.setProperty('--detail-title', t.detailTitleSize + 'px');
-          var need = [t.font];
-          if (t.detailFont === 'sans') need.push('sans');
-          need.forEach(function (f) {
-            if (!fonts[f] || document.getElementById('font-' + f)) return;
-            var l = document.createElement('link');
-            l.id = 'font-' + f;
-            l.rel = 'stylesheet';
-            l.href = 'https://fonts.googleapis.com/css2?family=' + fonts[f] + '&display=swap';
-            document.head.appendChild(l);
-          });
-          d.dataset.theme = ls.get('sw-theme') || t.theme;
-        }
-
-        window.__sw = {
-          defaults: defaults,
-          enabled: enabled,
-          tweaks: Object.assign({}, defaults, saved),
-          ls: ls,
-          apply: function (t) {
-            window.__sw.tweaks = t;
-            apply(t);
-            document.dispatchEvent(new CustomEvent('sw:tweaks', { detail: t }));
-          },
-        };
-        apply(window.__sw.tweaks);
-      })();
+    {fontUrls(design).map((href) => <link rel="stylesheet" href={href} />)}
+    <!-- A visitor's own light/dark choice (header button), applied before first paint (no flash). -->
+    <script is:inline>
+      try {
+        var t = localStorage.getItem('sw-theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch (e) {}
     </script>
+    {import.meta.env.DEV && (
+      // Trying another default theme in the visual editor: forget this browser's own light/dark
+      // choice, or it would hide the new default after saving.
+      <script is:inline define:vars={{ savedTheme: design.theme }}>
+        document.addEventListener('ave:design', (e) => {
+          if (e.detail.values.theme !== savedTheme) try { localStorage.removeItem('sw-theme'); } catch {}
+        });
+      </script>
+    )}
   </head>
   <body>
     <a href="#main" class="skip-link">Skip to content</a>
@@ -106,7 +62,6 @@ const dev = import.meta.env.DEV;
       </main>
       <Footer />
     </div>
-    {dev && <TweaksPanel />}
   </body>
 </html>
 

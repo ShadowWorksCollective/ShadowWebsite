@@ -99,6 +99,12 @@ export async function getSettings() {
   return all[0];
 }
 
+export async function getDesign() {
+  const all = await getCollection('design');
+  if (!all[0]) throw new Error('[queries] Missing design settings (src/content/settings/design.yaml).');
+  return all[0].data;
+}
+
 export async function getAbout() {
   const all = await getCollection('about');
   return all[0] ?? null;

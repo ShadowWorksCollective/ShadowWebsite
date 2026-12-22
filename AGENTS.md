@@ -19,12 +19,13 @@ machine — Zed's bundled Node was used. Install Node via Homebrew/nvm for norma
 
 ## How content works
 
-Three collections + two singletons, all under `src/content/`, **folder-per-entry**
+Three collections + three singletons, all under `src/content/`, **folder-per-entry**
 (`<kind>/<slug>/index.mdoc` + co-located images). The folder name is the URL slug, and
 the folder structure doubles as the archive.
 
 - `works/`, `events/`, `commissions/` — Markdoc body + frontmatter.
 - `settings/site.yaml` — global site settings (hero, contact, socials). No body.
+- `settings/design.yaml` — the site-wide look and its presets (see Design settings). No body.
 - `about/index.mdoc` — the About page.
 
 ### ⚠️ The two-schema contract (read before editing schemas)
@@ -79,21 +80,24 @@ been shown" list is **derived at build time** by reverse-filtering events
     All / Works / Events / Commissions tabs. Live in-place filtering on the homepage;
     links to `/works`, `/events`, `/commissions` elsewhere.
   - `FeaturedCarousel` — homepage infinite strip of everything with `featured: true`
-    (works, events and commissions, ordered by `order`). Drag/scroll/arrows, auto-scroll.
+    (works, events and commissions, ordered by `order`). Endless loop both ways: native swipe, mouse drag, slow auto-drift on desktop; no arrows.
   - `DetailLayout` — the one detail page layout for works, events and commissions
     (left column of facts + body + "Shown at"; stacked media on the right).
-  - `TweaksPanel` — see Design tweaks below.
 - `src/pages/` — routes; `[slug].astro` pages use `getStaticPaths` + `render()`.
 - `markdoc.config.mjs` — custom body tags: `{% video %}` and `{% callout %}`.
 
-## Design tweaks
-`src/tweaks.json` holds the locked-in design values (font preset, theme, sizes, carousel,
-captions…). The **Tweaks** popup (bottom-right) shows on `npm run dev`, or on any page opened
-once with `?tweaks` (`?tweaks=0` hides it). It overrides values live in that browser only;
-**Copy JSON** gives the values to paste into `src/tweaks.json` to lock them in for everyone.
-Add a new tweak in three places: `tweaks.json`, the `apply()` script in
-`src/layouts/BaseLayout.astro`, and `GROUPS` in `TweaksPanel.astro` (with a one-line `hint`, and a
-`where` selector so hovering the setting outlines what it changes).
+## Design settings
+`src/content/settings/design.yaml` holds the site-wide look (font, theme, sizes, carousel,
+captions…) plus named `presets`, all in git. Edit it in the **Design** tab of the on-page visual
+editor (astro-visual-editor; needs the editor added to your checkout): live preview, one Save, and
+presets you can load, add, rename and remove. Without the editor, use **Design** in `/keystatic`
+(no preview, no presets) or edit the file; `npm run dev` picks it up.
+
+`BaseLayout` puts the values on `<html>` as data attributes and CSS variables (`src/lib/design.ts`).
+To add a setting: `design.yaml`, the `look` schema in `src/content.config.ts` (its min/max become the
+slider's limits), the `design` singleton in `keystatic.config.ts`, `src/lib/design.ts`, and
+`cms.config.ts` (label, hint, `where` selector to outline, `preview` name). Only the editor reads
+`cms.config.ts`.
 
 ## Media
 - **Images:** co-located in each entry folder, optimized to AVIF/WebP automatically. Keep

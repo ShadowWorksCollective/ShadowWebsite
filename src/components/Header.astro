@@ -30,7 +30,7 @@ const path = Astro.url.pathname.replace(/\/$/, '') || '/';
       const root = document.documentElement;
       const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
       root.dataset.theme = next;
-      (window as any).__sw?.ls.set('sw-theme', next);
+      try { localStorage.setItem('sw-theme', next); } catch { /* storage blocked: lasts for this page only */ }
     });
   });
 </script>
