@@ -53,8 +53,10 @@ column follows the images chapter by chapter, and 2+ chapters get a chapter list
 `posterCaption`.
 
 ### About and Contact
-About is mostly structured fields (`intro`, lead `image`, `pillars`, `quote`, `practices`
-that link to each part of the archive); the Markdoc body is the "Who we are" text. Contact
+About's text is one normal Markdoc body: each `##` heading starts a section ("Who we are",
+"Approach", "What we do") and each `###` heading an item in it. Items are numbered unless their
+heading is a link (the What we do items link to `/events`, `/works`, `/commissions`). Only the
+`intro` (also used on the homepage), lead `image` and pull `quote` are separate fields. Contact
 reads Site settings, including `enquiries` (each becomes a pre-filled mailto card).
 
 ### Event dates
