@@ -95,7 +95,7 @@ export default config({
     navigation: {
       Content: ['works', 'events', 'commissions'],
       Pages: ['about'],
-      Settings: ['settings'],
+      Settings: ['settings', 'design'],
     },
   },
   collections: {
@@ -275,6 +275,86 @@ export default config({
           }),
           { label: 'Social links', itemLabel: (p) => p.fields.label.value }
         ),
+      },
+    }),
+
+    // Site-wide look. The visual editor's Design tab edits the same file, with live preview.
+    design: singleton({
+      label: 'Design',
+      path: 'src/content/settings/design',
+      format: { data: 'yaml' },
+      schema: {
+        font: fields.select({
+          label: 'Font',
+          options: [
+            { label: 'IBM Plex Mono', value: 'plex' },
+            { label: 'Geist Mono', value: 'geist' },
+            { label: 'Azeret Mono', value: 'azeret' },
+          ],
+          defaultValue: 'plex',
+        }),
+        textCase: fields.select({
+          label: 'Letter case',
+          options: [
+            { label: 'As written', value: 'none' },
+            { label: 'lowercase', value: 'lower' },
+            { label: 'UPPERCASE', value: 'upper' },
+          ],
+          defaultValue: 'none',
+        }),
+        tracking: fields.number({ label: 'Letter spacing (em)', defaultValue: 0, step: 0.01, validation: { isRequired: true, min: -0.02, max: 0.12 } }),
+        fontSize: fields.integer({ label: 'Base text size (px)', defaultValue: 12, validation: { isRequired: true, min: 10, max: 16 } }),
+        introSize: fields.integer({ label: 'Intro size (px)', defaultValue: 36, validation: { isRequired: true, min: 16, max: 56 } }),
+        introWeight: fields.integer({ label: 'Intro weight', defaultValue: 300, validation: { isRequired: true, min: 200, max: 500 } }),
+        theme: fields.select({
+          label: 'Default theme',
+          options: [
+            { label: 'Light', value: 'light' },
+            { label: 'Dark', value: 'dark' },
+          ],
+          defaultValue: 'dark',
+        }),
+        gutter: fields.integer({ label: 'Page margin (px, desktop)', defaultValue: 40, validation: { isRequired: true, min: 16, max: 96 } }),
+        carouselHeight: fields.integer({ label: 'Carousel height (px)', defaultValue: 440, validation: { isRequired: true, min: 200, max: 640 } }),
+        carouselGap: fields.integer({ label: 'Carousel gap (px)', defaultValue: 6, validation: { isRequired: true, min: 0, max: 40 } }),
+        carouselSpeed: fields.number({ label: 'Carousel auto-scroll speed (0 = off)', defaultValue: 0.5, step: 0.1, validation: { isRequired: true, min: 0, max: 2 } }),
+        captions: fields.select({
+          label: 'Carousel captions',
+          options: [
+            { label: 'Below image', value: 'below' },
+            { label: 'On the image', value: 'overlay' },
+            { label: 'Hidden', value: 'none' },
+          ],
+          defaultValue: 'below',
+        }),
+        counts: fields.select({
+          label: 'Index tab counts',
+          options: [
+            { label: 'Beside the word', value: 'inline' },
+            { label: 'Small and raised', value: 'sup' },
+          ],
+          defaultValue: 'inline',
+        }),
+        thumbs: fields.checkbox({ label: 'Index thumbnails', defaultValue: true }),
+        detailFont: fields.select({
+          label: 'Work / event pages: text font',
+          options: [
+            { label: 'Same as site', value: 'site' },
+            { label: 'Sans (Instrument)', value: 'sans' },
+          ],
+          defaultValue: 'site',
+        }),
+        detailTitleSize: fields.integer({ label: 'Work / event pages: title size (px)', defaultValue: 44, validation: { isRequired: true, min: 24, max: 104 } }),
+        media: fields.select({
+          label: 'Work / event pages: image shape',
+          options: [
+            { label: 'Crop to grid', value: 'crop' },
+            { label: 'Natural shape', value: 'natural' },
+          ],
+          defaultValue: 'crop',
+        }),
+        // Saved looks, managed in the Design tab. Declared so that Keystatic opens the file and keeps them.
+        presets: fields.ignored(),
       },
     }),
 
