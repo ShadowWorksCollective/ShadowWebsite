@@ -125,6 +125,36 @@ const settings = defineCollection({
   }),
 });
 
+// Site-wide look (fonts, sizes, spacing, switches), applied to <html> by BaseLayout via
+// src/lib/design.ts. Edited in the visual editor's Design tab, which takes its slider limits and
+// choices from here, or in Keystatic. cms.config.ts holds the Design tab's labels and hints.
+const look = z.object({
+  font: z.enum(['plex', 'geist', 'azeret']),
+  textCase: z.enum(['none', 'lower', 'upper']),
+  tracking: z.number().min(-0.02).max(0.12), // em
+  fontSize: z.number().int().min(10).max(16),
+  introSize: z.number().int().min(16).max(56),
+  introWeight: z.number().int().min(200).max(500),
+  theme: z.enum(['light', 'dark']),
+  gutter: z.number().int().min(16).max(96),
+  carouselHeight: z.number().int().min(200).max(640),
+  carouselGap: z.number().int().min(0).max(40),
+  carouselSpeed: z.number().min(0).max(2),
+  captions: z.enum(['below', 'overlay', 'none']),
+  counts: z.enum(['inline', 'sup']),
+  thumbs: z.boolean(),
+  detailFont: z.enum(['site', 'sans']),
+  detailTitleSize: z.number().int().min(24).max(104),
+  media: z.enum(['crop', 'natural']),
+});
+const design = defineCollection({
+  loader: glob({ pattern: 'design.yaml', base: './src/content/settings' }),
+  schema: look.extend({
+    // Saved looks. Each may hold only some of the values; the site itself never reads them.
+    presets: z.array(z.object({ name: z.string(), values: look.partial() })).default([]),
+  }),
+});
+
 // "About" page — a Keystatic singleton with a Markdoc body (Keystatic-owned rich text).
 const about = defineCollection({
   loader: glob({ pattern: 'index.mdoc', base: './src/content/about' }),
@@ -149,4 +179,4 @@ const about = defineCollection({
   }),
 });
 
-export const collections = { works, events, commissions, settings, about };
+export const collections = { works, events, commissions, settings, design, about };

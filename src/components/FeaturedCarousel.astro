@@ -62,8 +62,6 @@ const { items } = Astro.props;
 }
 
 <script>
-  type SW = { tweaks: { carouselSpeed: number } };
-
   function init(root: HTMLElement) {
     const el = root.querySelector<HTMLElement>('[data-scroll]')!;
     const track = root.querySelector<HTMLElement>('[data-track]')!;
@@ -112,7 +110,7 @@ const { items } = Astro.props;
     const tick = (now: number) => {
       const dt = Math.min(64, now - last);
       last = now;
-      const speed = (window as unknown as { __sw?: SW }).__sw?.tweaks.carouselSpeed ?? 0.5;
+      const speed = Number(document.documentElement.dataset.carSpeed ?? 0.5); // design.yaml: carouselSpeed
       const auto = !stopped && !reduce.matches && !hover && !drag && Date.now() > idle && speed > 0;
       // Ease up over 2.5s, ease to a stop over 0.7s (smoothstep, so no jolt either end).
       ramp = auto ? Math.min(1, ramp + dt / 2500) : Math.max(0, ramp - dt / 700);
@@ -204,7 +202,8 @@ const { items } = Astro.props;
       t = window.setTimeout(build, 150);
     };
     window.addEventListener('resize', rebuild);
-    document.addEventListener('sw:tweaks', rebuild);
+    // The visual editor previews height and gap live: measure the loop again.
+    if (import.meta.env.DEV) document.addEventListener('ave:design', rebuild);
 
     build();
     requestAnimationFrame(tick);
@@ -303,7 +302,7 @@ const { items } = Astro.props;
     color: var(--bg);
   }
 
-  /* Caption tweak: overlay = inverted tag on the photo (A4); none = image only. */
+  /* Captions setting: overlay = inverted tag on the photo (A4); none = image only. */
   .car-tag {
     display: none;
     position: absolute;
