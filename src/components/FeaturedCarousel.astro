@@ -3,10 +3,10 @@ import { Image } from 'astro:assets';
 import type { IndexRow } from '../lib/queries';
 
 /**
- * Infinite, draggable featured strip. Auto-scrolls (unless reduced motion),
- * pauses on hover/focus/interaction, and can be scrolled by drag, wheel,
- * touch or the arrow buttons. The item set is cloned client-side so the loop
- * is seamless at any viewport width; without JS it's a plain scroll strip.
+ * Infinite featured strip, looping both ways. Drifts on its own (unless
+ * reduced motion), pauses on hover/focus/interaction, and moves by drag,
+ * swipe (with a fling) or sideways wheel. Without JS it's
+ * a plain scroll strip.
  */
 interface Props {
   items: IndexRow[];
@@ -17,12 +17,6 @@ const { items } = Astro.props;
 {
   items.length > 0 && (
     <section class="carousel" aria-label="Featured" data-carousel>
-      <div class="car-head">
-        <div class="car-arrows">
-          <button type="button" class="arr" data-dir="-1" aria-label="Scroll featured left">←</button>
-          <button type="button" class="arr" data-dir="1" aria-label="Scroll featured right">→</button>
-        </div>
-      </div>
       <div class="car-scroll" data-scroll>
         <div class="car-track" data-track>
           {items.map((it, i) => {
@@ -64,27 +58,49 @@ const { items } = Astro.props;
 <script>
   type SW = { tweaks: { carouselSpeed: number } };
 
+  // One number, `pos`, says how far the strip has travelled. The track is
+  // drawn at -(pos mod one set's width), with enough copies after it to fill
+  // the screen, so it loops forever both ways with no jump to hide. Drag,
+  // swipe and wheel all just change `pos`; a fling slows down
+  // and blends back into the slow auto-drift.
   function init(root: HTMLElement) {
     const el = root.querySelector<HTMLElement>('[data-scroll]')!;
     const track = root.querySelector<HTMLElement>('[data-track]')!;
     const originals = Array.from(track.children) as HTMLElement[];
     const reduce = matchMedia('(prefers-reduced-motion: reduce)');
-    let unit = 0;
-    let pos = 0;
-    let hover = false;
-    let idle = 0;
-    let stopped = false; // set once someone uses the arrows: they take over
-    let drag: { x: number; s: number; moved: boolean } | null = null;
-    let suppressClick = false;
-    let last = performance.now();
-    let ramp = 0; // 0..1 share of full auto speed: eases in and out instead of jumping
+    root.classList.add('looping');
 
-    // Clone the set until one set + the viewport fits, so wrapping is invisible.
+    let unit = 0; // width of one set
+    let lefts: number[] = []; // where each item starts within a set
+    let pos = 0;
+    let vel = 0; // px per ms
+    let ramp = 0; // 0..1 share of the auto-drift
+    let idle = 0; // no auto-drift before this time
+    let hover = false;
+    let tween: { from: number; to: number; t0: number } | null = null; // keyboard focus glide
+    let drag: { id: number; x: number; y: number; on: boolean; moved: boolean; samples: [number, number][] } | null = null;
+    let suppressClick = false;
+    let builtFor = -1;
+    let last = performance.now();
+
+    const mod = (n: number) => ((n % unit) + unit) % unit;
+    const hold = (ms: number) => {
+      idle = performance.now() + ms;
+      tween = null;
+    };
+
     const build = () => {
+      if (el.clientWidth === builtFor) return; // ignore height-only resizes (mobile URL bar)
+      builtFor = el.clientWidth;
       track.querySelectorAll('[data-clone]').forEach((n) => n.remove());
-      const setW = track.scrollWidth;
-      const reps = Math.max(1, Math.ceil(el.clientWidth / Math.max(1, setW)) + 1);
-      for (let r = 0; r < reps; r++) {
+      const x = (n: Element) => n.getBoundingClientRect().left;
+      const pad = parseFloat(getComputedStyle(track).paddingLeft);
+      const end = originals[originals.length - 1].getBoundingClientRect().right;
+      unit = end - x(originals[0]);
+      if (unit <= 0) return;
+      lefts = originals.map((n) => x(n) - x(originals[0]));
+      const copies = Math.ceil((el.clientWidth + pad) / unit) + 1;
+      for (let r = 0; r < copies; r++) {
         for (const node of originals) {
           const c = node.cloneNode(true) as HTMLElement;
           c.dataset.clone = '';
@@ -93,78 +109,67 @@ const { items } = Astro.props;
           track.appendChild(c);
         }
       }
-      const first = track.querySelector<HTMLElement>('[data-clone]');
-      unit = first ? first.offsetLeft - originals[0].offsetLeft : 0;
-      pos = el.scrollLeft;
-    };
-
-    const wrap = () => {
-      if (unit <= 0) return;
-      if (el.scrollLeft >= unit) {
-        el.scrollLeft -= unit;
-        pos -= unit;
-      } else if (el.scrollLeft <= 0) {
-        el.scrollLeft += unit;
-        pos += unit;
-      }
     };
 
     const tick = (now: number) => {
       const dt = Math.min(64, now - last);
       last = now;
       const speed = (window as unknown as { __sw?: SW }).__sw?.tweaks.carouselSpeed ?? 0.5;
-      const auto = !stopped && !reduce.matches && !hover && !drag && Date.now() > idle && speed > 0;
-      // Ease up over 2.5s, ease to a stop over 0.7s (smoothstep, so no jolt either end).
-      ramp = auto ? Math.min(1, ramp + dt / 2500) : Math.max(0, ramp - dt / 700);
-      if (drag || stopped) ramp = 0;
-      const vel = ramp * ramp * (3 - 2 * ramp);
-      // Moved by hand (wheel, arrows): carry on from there.
-      if (Math.abs(el.scrollLeft - pos) > 1) pos = el.scrollLeft;
-      if (vel > 0) {
-        pos += (speed * vel * dt) / 16.67;
-        el.scrollLeft = pos;
+      const auto = !reduce.matches && !hover && !drag && !tween && now > idle && speed > 0;
+      // Ease the drift in over 2.5s (smoothstep, so it never jolts).
+      ramp = auto ? Math.min(1, ramp + dt / 2500) : 0;
+      const target = (speed / 16.67) * ramp * ramp * (3 - 2 * ramp);
+      if (tween) {
+        const k = Math.min(1, (now - tween.t0) / 500);
+        pos = tween.from + (tween.to - tween.from) * (k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2);
+        if (k === 1) tween = null;
+      } else if (!drag) {
+        // A fling coasts and slows down into the drift speed.
+        vel = target + (vel - target) * Math.exp(-dt / 350);
+        pos += vel * dt;
       }
-      wrap();
+      if (unit > 0) track.style.transform = `translate3d(${-mod(pos)}px,0,0)`;
       requestAnimationFrame(tick);
     };
 
-    const pause = (ms: number) => {
-      idle = Date.now() + ms;
-      ramp = 0; // a hand on the strip stops it at once; it eases back in later
-    };
-
-    root.addEventListener('pointerenter', (e) => e.pointerType === 'mouse' && (hover = true));
-    root.addEventListener('pointerleave', () => (hover = false));
-    root.addEventListener('focusin', () => (hover = true));
-    root.addEventListener('focusout', () => (hover = false));
-    el.addEventListener('wheel', () => pause(2000), { passive: true });
-    el.addEventListener('touchstart', () => pause(3000), { passive: true });
-
+    // Drag (mouse) and swipe (touch). touch-action: pan-y leaves vertical
+    // swipes to the page; a horizontal one comes to us.
     el.addEventListener('pointerdown', (e) => {
-      if (e.pointerType !== 'mouse' || e.button !== 0) return;
-      drag = { x: e.clientX, s: el.scrollLeft, moved: false };
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, on: false, moved: false, samples: [] };
+      vel = 0;
+      hold(2000);
     });
-    window.addEventListener('pointermove', (e) => {
-      if (!drag) return;
+    el.addEventListener('pointermove', (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
       const dx = e.clientX - drag.x;
-      if (!drag.moved && Math.abs(dx) > 5) {
-        drag.moved = true;
+      if (!drag.on) {
+        if (Math.abs(dx) < 6 || Math.abs(dx) < Math.abs(e.clientY - drag.y)) return;
+        drag.on = drag.moved = true;
+        el.setPointerCapture(e.pointerId);
         el.classList.add('dragging');
       }
-      if (drag.moved) {
-        el.scrollLeft = drag.s - dx;
-        if (el.scrollLeft >= unit && unit > 0) drag.s -= unit;
-        else if (el.scrollLeft <= 0 && unit > 0) drag.s += unit;
-        wrap();
-      }
+      pos -= dx;
+      drag.x = e.clientX;
+      drag.samples.push([e.timeStamp, e.clientX]);
+      if (drag.samples.length > 5) drag.samples.shift();
     });
-    window.addEventListener('pointerup', () => {
-      if (!drag) return;
+    const release = (e: PointerEvent) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const s = drag.samples;
+      // Fling speed from the last few moves (none if the finger had stopped).
+      if (s.length > 1 && e.timeStamp - s[s.length - 1][0] < 80) {
+        const [t0, x0] = s[0];
+        const [t1, x1] = s[s.length - 1];
+        vel = t1 > t0 ? Math.max(-4, Math.min(4, -(x1 - x0) / (t1 - t0))) : 0;
+      }
       suppressClick = drag.moved;
       drag = null;
       el.classList.remove('dragging');
-      pause(1500);
-    });
+      hold(2000);
+    };
+    el.addEventListener('pointerup', release);
+    el.addEventListener('pointercancel', release);
     el.addEventListener(
       'click',
       (e) => {
@@ -177,34 +182,44 @@ const { items } = Astro.props;
       true,
     );
 
-    root.querySelectorAll<HTMLButtonElement>('[data-dir]').forEach((b) =>
-      b.addEventListener('click', () => {
-        // Arrows stop the auto-scroll and step exactly one image.
-        stopped = true;
-        const dir = Number(b.dataset.dir);
-        const edge = el.getBoundingClientRect().left + parseFloat(getComputedStyle(track).paddingLeft);
-        let delta = 0;
-        for (const item of Array.from(track.children) as HTMLElement[]) {
-          const d = item.getBoundingClientRect().left - edge;
-          if (dir > 0 && d > 2) { delta = d; break; }
-          if (dir < 0 && d < -2) delta = d;
-        }
-        if (!delta) return;
-        // Jump by one whole set first if the step would cross the loop seam,
-        // so the wrap never interrupts the smooth scroll (looks identical).
-        if (unit > 0 && el.scrollLeft + delta >= unit) el.scrollLeft -= unit;
-        else if (unit > 0 && el.scrollLeft + delta <= 0) el.scrollLeft += unit;
-        el.scrollBy({ left: delta, behavior: 'smooth' });
-      }),
+    // Trackpad / shift+wheel sideways scrolling; plain vertical wheel scrolls the page.
+    el.addEventListener(
+      'wheel',
+      (e) => {
+        const dx = e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX;
+        if (Math.abs(dx) <= Math.abs(e.deltaY) && !e.shiftKey) return;
+        e.preventDefault();
+        pos += dx * (e.deltaMode === 1 ? 16 : 1);
+        vel = 0;
+        hold(2000);
+      },
+      { passive: false },
     );
 
+    root.addEventListener('pointerenter', (e) => e.pointerType === 'mouse' && (hover = true));
+    root.addEventListener('pointerleave', () => (hover = false));
+    root.addEventListener('focusin', (e) => {
+      hover = true;
+      // Tabbing to an item: bring it to the left edge.
+      const i = originals.indexOf(e.target as HTMLElement);
+      if (i >= 0 && unit > 0 && originals[i].matches(':focus-visible')) {
+        el.scrollLeft = 0;
+        tween = { from: pos, to: pos - mod(pos) + lefts[i], t0: performance.now() };
+      }
+    });
+    root.addEventListener('focusout', () => (hover = false));
+    el.addEventListener('scroll', () => (el.scrollLeft = 0)); // focus can nudge a clipped box
+
     let t: number | undefined;
-    const rebuild = () => {
+    const rebuild = (force = false) => {
       clearTimeout(t);
-      t = window.setTimeout(build, 150);
+      t = window.setTimeout(() => {
+        if (force) builtFor = -1;
+        build();
+      }, 150);
     };
-    window.addEventListener('resize', rebuild);
-    document.addEventListener('sw:tweaks', rebuild);
+    window.addEventListener('resize', () => rebuild());
+    document.addEventListener('sw:tweaks', () => rebuild(true));
 
     build();
     requestAnimationFrame(tick);
@@ -219,28 +234,6 @@ const { items } = Astro.props;
     flex-direction: column;
     gap: 10px;
   }
-  .car-head {
-    display: flex;
-    justify-content: flex-end;
-    align-items: center;
-  }
-  .car-arrows {
-    display: flex;
-    gap: 4px;
-  }
-  .arr {
-    width: 44px;
-    height: 32px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-  }
-  .arr:hover,
-  .arr:focus-visible {
-    background: var(--fg);
-    color: var(--bg);
-    outline: none;
-  }
   .car-scroll {
     margin: 0 calc(-1 * var(--gutter));
     overflow-x: auto;
@@ -252,6 +245,14 @@ const { items } = Astro.props;
   }
   .car-scroll::-webkit-scrollbar {
     display: none;
+  }
+  /* With JS the strip loops: we move the track ourselves, the page keeps vertical swipes. */
+  .looping .car-scroll {
+    overflow: hidden;
+    touch-action: pan-y;
+  }
+  .looping .car-track {
+    will-change: transform;
   }
   .car-scroll.dragging {
     cursor: grabbing;
