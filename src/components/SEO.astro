@@ -6,6 +6,8 @@ interface Props {
   description?: string;
   image?: ImageMetadata;
   article?: boolean;
+  /** The whole title, used as is (the homepage's, from Site settings). */
+  fullTitle?: string;
   /** Keep this page out of search results (drafts, design options). */
   noindex?: boolean;
   /** schema.org items for this page, emitted as one JSON-LD graph. */
@@ -15,9 +17,8 @@ interface Props {
 const { title, description, image, article = false, noindex = false, jsonLd = [] } = Astro.props;
 
 const siteName = 'ShadowWorks';
-const fullTitle = title
-  ? `${title} — ${siteName}`
-  : `${siteName} — Audiovisual artist collective`;
+const fullTitle =
+  Astro.props.fullTitle || (title ? `${title} — ${siteName}` : `${siteName} — Audiovisual artist collective`);
 
 const canonical = new URL(Astro.url.pathname, Astro.site).href;
 const ogImage = image ? new URL(image.src, Astro.site).href : undefined;

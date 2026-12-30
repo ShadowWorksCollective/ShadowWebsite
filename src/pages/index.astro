@@ -12,7 +12,7 @@ const featured = await getFeaturedRows();
 const rows = await getIndexRows();
 ---
 
-<BaseLayout description={intro} image={entryAsset(settings, settings.data.heroPoster)}>
+<BaseLayout fullTitle={settings.data.homeTitle} description={intro} image={entryAsset(settings, settings.data.heroPoster)}>
   <h1 class="visually-hidden">ShadowWorks</h1>
   <p class="intro">{intro}</p>
   <FeaturedCarousel items={featured} />

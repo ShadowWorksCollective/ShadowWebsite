@@ -15,11 +15,13 @@ interface Props {
   image?: ImageMetadata;
   article?: boolean;
   noindex?: boolean;
+  /** The whole <title>, used as is (homepage). */
+  fullTitle?: string;
   /** schema.org items for this page (the collective and website are always added). */
   jsonLd?: JsonLd[];
 }
 
-const { title, description, article, noindex, jsonLd = [] } = Astro.props;
+const { title, fullTitle, description, article, noindex, jsonLd = [] } = Astro.props;
 // Pages without their own image share the homepage hero poster.
 const settings = await getSettings();
 const image = Astro.props.image ?? entryAsset(settings, settings.data.heroPoster);
@@ -46,7 +48,7 @@ const design = await getDesign(); // site-wide look: src/content/settings/design
     <meta name="generator" content={Astro.generator} />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <SEO title={title} description={description} image={image} article={article} noindex={noindex} jsonLd={graph} />
+    <SEO title={title} fullTitle={fullTitle} description={description} image={image} article={article} noindex={noindex} jsonLd={graph} />
     {fontUrls(design).map((href) => <link rel="stylesheet" href={href} />)}
     <!-- A visitor's own light/dark choice (header button), applied before first paint (no flash). -->
     <script is:inline>

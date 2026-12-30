@@ -233,6 +233,11 @@ export default config({
       path: 'src/content/settings/site',
       format: { data: 'yaml' },
       schema: {
+        homeTitle: fields.text({
+          label: 'Homepage title (search engines)',
+          description:
+            'Shown in the browser tab and as the link in Google results. Other pages use "Page name — ShadowWorks". Put the most important words first: Google shows about 60 characters.',
+        }),
         heroHeadline: fields.text({ label: 'Hero headline', validation: { length: { min: 1 } } }),
         heroTagline: fields.text({ label: 'Hero tagline', multiline: true }),
         heroPoster: fields.image({ label: 'Hero poster image', validation: { isRequired: true } }),

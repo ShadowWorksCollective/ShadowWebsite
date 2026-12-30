@@ -104,6 +104,7 @@ const commissions = defineCollection({
 const settings = defineCollection({
   loader: glob({ pattern: 'site.yaml', base: './src/content/settings' }),
   schema: z.object({
+    homeTitle: opt(z.string()), // homepage <title>; other pages are "Page — ShadowWorks"
     heroHeadline: z.string(),
     heroTagline: opt(z.string()),
     heroPoster: z.string(), // co-located filename in src/content/settings/
