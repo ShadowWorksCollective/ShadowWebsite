@@ -21,7 +21,7 @@ Written 8 Dec 2026. The site is built and committed on branch `claude/project-th
 
 | # | Task | Who |
 |---|------|-----|
-| 1 | Delete the draft About option pages (`src/pages/about-options/`) | Claude |
+| 1 | ~~Delete the draft About option pages (`src/pages/about-options/`)~~ Done 2026-12-30 | Claude |
 | 2 | Final content pass: replace any remaining placeholder text and photos, check every featured entry has a photo | Josh |
 | 3 | `npm run check` + `npm run build`, click through every page in light and dark mode | Claude |
 | 4 | Decide on the untracked `AGENTS.md` (it's an older copy of `CLAUDE.md`): delete it or commit it | Josh |
