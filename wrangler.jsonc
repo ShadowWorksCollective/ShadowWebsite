@@ -32,22 +32,13 @@
     { "pattern": "shadowworks.studio", "custom_domain": true },
     { "pattern": "www.shadowworks.studio", "custom_domain": true }
   ],
-  "env": {
-    // Team test copy: npm run deploy:preview
-    // -> https://shadowwebsite-preview.<your-subdomain>.workers.dev
-    // A separate Worker with no custom domain and no email (the form shows its
-    // "please email us" fallback), and every response says noindex so search engines keep it out.
-    "preview": {
-      "name": "shadowwebsite-preview",
-      "workers_dev": true,
-      "routes": [], // don't inherit the custom domains above
-      "assets": {
-        "directory": "./dist",
-        "binding": "ASSETS",
-        "not_found_handling": "404-page",
-        "run_worker_first": true
-      },
-      "vars": { "NOINDEX": "1", "CONTACT_TO": "", "CONTACT_FROM": "" }
-    }
+  // Private previews of other branches (the `preview` branch, mainly). Workers Builds runs
+  // `npx wrangler preview` for non-production branches, which makes a Preview of this same
+  // Worker at <branch>-shadowwebsite.<subdomain>.workers.dev. Cloudflare Access is set to
+  // "Previews only" on this Worker, so previews need sign-in while the live site stays public.
+  // Previews don't inherit vars, so they're set here: no email, and noindex on every response.
+  // Branches: main = public site, preview = private preview, editing = local only (visual editor).
+  "previews": {
+    "vars": { "NOINDEX": "1", "CONTACT_TO": "", "CONTACT_FROM": "" }
   }
 }
