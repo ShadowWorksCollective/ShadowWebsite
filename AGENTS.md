@@ -53,8 +53,10 @@ column follows the images chapter by chapter, and 2+ chapters get a chapter list
 `posterCaption`.
 
 ### About and Contact
-About is mostly structured fields (`intro`, lead `image`, `pillars`, `quote`, `practices`
-that link to each part of the archive); the Markdoc body is the "Who we are" text. Contact
+About's text is one normal Markdoc body: each `##` heading starts a section ("Who we are",
+"Approach", "What we do") and each `###` heading an item in it. Items are numbered unless their
+heading is a link (the What we do items link to `/events`, `/works`, `/commissions`). Only the
+`intro` (also used on the homepage), lead `image` and pull `quote` are separate fields. Contact
 reads Site settings (email, intro, socials, `faq`) and has one plain form: name, email, message.
 Until the Worker can send email, a failed send offers a mailto link with the message filled in.
 
@@ -120,7 +122,7 @@ slider's limits), the `design` singleton in `keystatic.config.ts`, `src/lib/desi
   and the destination address verified (Cloudflare dashboard > Email).
 - **Search and AI visibility:** `src/lib/schema.ts` adds schema.org JSON-LD (the collective on
   every page; VisualArtwork / Event / CreativeWork on detail pages), `/llms.txt` is generated from
-  the content, and `BaseLayout`'s `noindex` keeps draft pages (e.g. `about-options/`) out of search.
+  the content, and `BaseLayout`'s `noindex` keeps a page out of search.
   The Worker 301s `www.` and any other host (e.g. the old intheshadow.works, once it's re-registered
   and added as a Custom Domain) to `https://shadowworks.studio`, mapping old WordPress paths via
   `OLD_PATHS` in `worker/index.ts`. Pages run the Worker first; `/_astro/*` assets don't.
