@@ -61,12 +61,16 @@ async function contact(req: Request, env: Env): Promise<Response> {
 // One address for search engines: www and any old domain we point here 301 to the apex.
 const HOME = 'shadowworks.studio';
 
-// Old intheshadow.works (WordPress) addresses that have a different path on the new site.
+// Old intheshadow.works (WordPress) addresses that have a different path on the new site,
+// as recorded when the old site's content was ported (the Internet Archive only has its homepage).
 // Anything not listed keeps its path if that page exists here, else goes to the homepage.
 // Only used once the old domain is added to this Worker as a Custom Domain.
 const OLD_PATHS: Record<string, string> = {
   '/event-lighting/': '/events/',
   '/installations/': '/works/',
+  '/installations/helical/': '/works/helical/',
+  '/installations/iris/': '/works/iris/',
+  '/installations/a-moment-of-reflection/': '/works/a-moment-of-reflection/',
   '/helical/': '/works/helical/',
   '/iris/': '/works/iris/',
   '/a-moment-of-reflection/': '/works/a-moment-of-reflection/',
