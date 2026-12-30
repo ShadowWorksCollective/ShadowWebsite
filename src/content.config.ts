@@ -114,9 +114,6 @@ const settings = defineCollection({
     contactEmail: opt(z.email()),
     contactText: opt(z.string()),
     location: opt(z.string()),
-    enquiries: z
-      .array(z.object({ title: z.string(), text: z.string(), subject: z.string(), prompt: z.string() }))
-      .default([]),
     faq: z
       .array(z.object({ question: z.string(), answer: z.string() }))
       .default([]),

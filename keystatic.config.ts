@@ -250,22 +250,6 @@ export default config({
         contactEmail: fields.text({ label: 'Contact email' }),
         contactText: fields.text({ label: 'Contact intro text', multiline: true }),
         location: fields.text({ label: 'Location' }),
-        enquiries: fields.array(
-          fields.object({
-            title: fields.text({ label: 'Title' }),
-            text: fields.text({ label: 'Short description', multiline: true }),
-            subject: fields.text({ label: 'Email subject' }),
-            prompt: fields.text({
-              label: 'Email template',
-              description: 'Pre-filled into the email so people know what to tell you.',
-              multiline: true,
-            }),
-          }),
-          {
-            label: 'Enquiry types (Contact page)',
-            itemLabel: (p) => p.fields.title.value,
-          }
-        ),
         faq: fields.array(
           fields.object({
             question: fields.text({ label: 'Question' }),

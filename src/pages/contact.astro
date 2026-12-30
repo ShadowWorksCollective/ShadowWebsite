@@ -1,7 +1,7 @@
 ---
 /* Contact: two columns.
    Left (pinned under the header): heading, intro, email, where else to find us.
-   Right: the form with enquiry-type chips, then the questions (collapsible). */
+   Right: the form, then the questions (collapsible). */
 import BaseLayout from '../layouts/BaseLayout.astro';
 import ContactForm from '../components/ContactForm.astro';
 import { getSettings } from '../lib/queries';
@@ -24,7 +24,7 @@ const pretty = (u: string) => u.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$
             <div>
               <dt>Email</dt>
               <dd class="mail">
-                <a href={`mailto:${s.contactEmail}`} class="hl big" data-mail-follow>{s.contactEmail}</a>
+                <a href={`mailto:${s.contactEmail}`} class="hl big">{s.contactEmail}</a>
                 <button type="button" class="hl copy" data-copy={s.contactEmail}>Copy</button>
               </dd>
             </div>
@@ -54,7 +54,7 @@ const pretty = (u: string) => u.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$
     <div class="main">
       <section class="blk">
         <h2 class="h2">Send us a message</h2>
-        <ContactForm enquiries={s.enquiries} email={s.contactEmail} picker="chips" />
+        <ContactForm email={s.contactEmail} />
       </section>
 
       {

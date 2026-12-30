@@ -55,7 +55,8 @@ column follows the images chapter by chapter, and 2+ chapters get a chapter list
 ### About and Contact
 About is mostly structured fields (`intro`, lead `image`, `pillars`, `quote`, `practices`
 that link to each part of the archive); the Markdoc body is the "Who we are" text. Contact
-reads Site settings, including `enquiries` (each becomes a pre-filled mailto card).
+reads Site settings (email, intro, socials, `faq`) and has one plain form: name, email, message.
+Until the Worker can send email, a failed send offers a mailto link with the message filled in.
 
 ### Event dates
 Archive events ported from the old WordPress site often only have a year. Events carry a
