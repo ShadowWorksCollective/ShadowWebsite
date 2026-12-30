@@ -121,7 +121,7 @@ slider's limits), the `design` singleton in `keystatic.config.ts`, `src/lib/desi
   and the destination address verified (Cloudflare dashboard > Email).
 - **Search and AI visibility:** `src/lib/schema.ts` adds schema.org JSON-LD (the collective on
   every page; VisualArtwork / Event / CreativeWork on detail pages), `/llms.txt` is generated from
-  the content, and `BaseLayout`'s `noindex` keeps draft pages (e.g. `about-options/`) out of search.
+  the content, and `BaseLayout`'s `noindex` keeps a page out of search.
   The Worker 301s `www.` and any other host (e.g. the old intheshadow.works, once it's re-registered
   and added as a Custom Domain) to `https://shadowworks.studio`, mapping old WordPress paths via
   `OLD_PATHS` in `worker/index.ts`. Pages run the Worker first; `/_astro/*` assets don't.
