@@ -7,5 +7,5 @@ const { rows, counts } = await getIndexPage('work');
 ---
 
 <BaseLayout title="Works" description="Light-based artworks by the ShadowWorks collective.">
-  <IndexTable rows={rows} counts={counts} heading="Works" filters current="work" emptyText="No works published yet." />
+  <IndexTable main rows={rows} counts={counts} heading="Works" filters current="work" emptyText="No works published yet." />
 </BaseLayout>

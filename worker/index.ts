@@ -58,9 +58,38 @@ async function contact(req: Request, env: Env): Promise<Response> {
   return json({ ok: true });
 }
 
+// One address for search engines: www and any old domain we point here 301 to the apex.
+const HOME = 'shadowworks.studio';
+
+// Old intheshadow.works (WordPress) addresses that have a different path on the new site.
+// Anything not listed keeps its path if that page exists here, else goes to the homepage.
+// Only used once the old domain is added to this Worker as a Custom Domain.
+const OLD_PATHS: Record<string, string> = {
+  '/event-lighting/': '/events/',
+  '/installations/': '/works/',
+  '/helical/': '/works/helical/',
+  '/iris/': '/works/iris/',
+  '/a-moment-of-reflection/': '/works/a-moment-of-reflection/',
+};
+
+async function redirectHome(url: URL, env: Env): Promise<Response> {
+  let path = url.pathname;
+  if (url.hostname !== `www.${HOME}`) {
+    const key = path.endsWith('/') ? path : `${path}/`;
+    path = OLD_PATHS[key] ?? path;
+    // Keep the path only where the new site has that page.
+    const probe = await env.ASSETS.fetch(new Request(new URL(path, `https://${HOME}`), { method: 'HEAD' }));
+    if (!probe.ok) path = '/';
+  }
+  return Response.redirect(`https://${HOME}${path}${url.search}`, 301);
+}
+
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
+    if (url.hostname !== HOME && !env.NOINDEX && url.hostname !== 'localhost' && url.hostname !== '127.0.0.1') {
+      return redirectHome(url, env);
+    }
     if (url.pathname === '/api/contact') {
       if (req.method !== 'POST') return json({ ok: false, error: 'Method not allowed' }, 405);
       return contact(req, env);

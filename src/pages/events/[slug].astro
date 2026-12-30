@@ -5,6 +5,7 @@ import DetailLayout from '../../components/DetailLayout.astro';
 import { entryAsset, entryMedia } from '../../lib/images';
 import { getAllEvents } from '../../lib/queries';
 import { formatEventDate, kindLabel } from '../../lib/format';
+import { eventLd } from '../../lib/schema';
 
 export async function getStaticPaths() {
   const events = await getAllEvents();
@@ -36,14 +37,30 @@ const related = [
     items: works.map((w) => ({ href: `/works/${w.id}`, title: w.data.title, aside: String(w.data.year) })),
   },
 ];
+const poster = data.poster ? entryAsset(event, data.poster) : undefined;
+const jsonLd = [
+  eventLd({
+    slug: event.id,
+    title: data.title,
+    description: data.shortDescription,
+    startDate: data.startDate,
+    endDate: data.endDate,
+    precision: data.datePrecision,
+    venue: data.venue,
+    city: data.city,
+    image: poster,
+    works: works.map((w) => ({ slug: w.id })),
+  }),
+];
 const link = (e?: typeof event) => (e ? { href: `/events/${e.id}`, title: e.data.title } : undefined);
 ---
 
 <BaseLayout
   title={data.title}
   description={data.shortDescription}
-  image={data.poster ? entryAsset(event, data.poster) : undefined}
+  image={poster}
   article
+  jsonLd={jsonLd}
 >
   <DetailLayout
     title={data.title}

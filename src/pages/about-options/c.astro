@@ -60,7 +60,7 @@ const chapters = [
 const n = (id: string) => num(['who', 'approach', 'do', 'timeline', 'with'].indexOf(id));
 ---
 
-<BaseLayout title={title} description={data?.intro} image={image}>
+<BaseLayout title={title} description={data?.intro} image={image} noindex>
   <header class="top">
     <h1 class="visually-hidden">{title}</h1>
     {data?.intro && <p class="lede">{data.intro}</p>}

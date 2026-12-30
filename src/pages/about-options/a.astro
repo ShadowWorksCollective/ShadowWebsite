@@ -52,7 +52,7 @@ const place = settings.location?.replace(/^we are based\s+/i, '');
 const title = data?.title ?? 'About';
 ---
 
-<BaseLayout title={title} description={data?.intro} image={image}>
+<BaseLayout title={title} description={data?.intro} image={image} noindex>
   <h1 class="visually-hidden">{title}</h1>
 
   {data?.intro && <p class="statement">{data.intro}</p>}

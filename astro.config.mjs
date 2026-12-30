@@ -45,5 +45,5 @@ export default defineConfig({
   vite: {
     css: { postcss: { plugins: [hoverOnlyWhereSupported] } },
   },
-  integrations: [react(), markdoc(), sitemap(), ...(enableKeystatic ? [keystatic()] : [])],
+  integrations: [react(), markdoc(), sitemap({ filter: (page) => !page.includes('/about-options/') }), ...(enableKeystatic ? [keystatic()] : [])],
 });

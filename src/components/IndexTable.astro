@@ -18,6 +18,8 @@ interface Props {
   counts?: Record<IndexKind | 'all', number>;
   live?: boolean;
   emptyText?: string;
+  /** The page's main heading on /works, /events, /commissions (h2 under the homepage's h1). */
+  main?: boolean;
 }
 
 const {
@@ -27,6 +29,7 @@ const {
   current,
   live = false,
   emptyText = 'Nothing here yet.',
+  main = false,
 } = Astro.props;
 
 const count = (k?: IndexKind) => (k ? rows.filter((r) => r.kind === k).length : rows.length);
@@ -53,7 +56,7 @@ const active = current ?? 'all';
 
 <section class="index" data-index={live ? 'live' : undefined}>
   <div class="index-head">
-    <h2 class="index-title">{heading}</h2>
+    {main ? <h1 class="index-title">{heading}</h1> : <h2 class="index-title">{heading}</h2>}
     {
       filters && (
         <nav class="tabs" aria-label="Filter the index">

@@ -7,5 +7,5 @@ const { rows, counts } = await getIndexPage('event');
 ---
 
 <BaseLayout title="Events" description="Live show lighting and exhibitions by ShadowWorks.">
-  <IndexTable rows={rows} counts={counts} heading="Events" filters current="event" emptyText="No events published yet." />
+  <IndexTable main rows={rows} counts={counts} heading="Events" filters current="event" emptyText="No events published yet." />
 </BaseLayout>

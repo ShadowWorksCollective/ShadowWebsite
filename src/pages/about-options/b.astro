@@ -53,7 +53,7 @@ const firstPara = (s: string) => s.split(/\n\s*\n/).map((p) => p.trim()).find(Bo
 const num = (i: number) => String(i + 1).padStart(2, '0');
 ---
 
-<BaseLayout title={title} description={data?.intro} image={image}>
+<BaseLayout title={title} description={data?.intro} image={image} noindex>
   <h1 class="visually-hidden">{title}</h1>
 
   {

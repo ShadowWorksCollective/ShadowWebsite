@@ -4,6 +4,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import DetailLayout from '../../components/DetailLayout.astro';
 import { entryAsset, entryMedia } from '../../lib/images';
 import { getAllCommissions } from '../../lib/queries';
+import { commissionLd } from '../../lib/schema';
 
 export async function getStaticPaths() {
   const all = await getAllCommissions();
@@ -35,11 +36,15 @@ const related = [
     items: works.map((w) => ({ href: `/works/${w.id}`, title: w.data.title, aside: String(w.data.year) })),
   },
 ];
+const cover = entryAsset(commission, data.cover);
+const jsonLd = [
+  commissionLd({ slug: commission.id, title: data.title, year: data.year, description: data.shortDescription, client: data.client, image: cover }),
+];
 const link = (c?: typeof commission) =>
   c ? { href: `/commissions/${c.id}`, title: c.data.title } : undefined;
 ---
 
-<BaseLayout title={data.title} description={data.shortDescription} image={entryAsset(commission, data.cover)} article>
+<BaseLayout title={data.title} description={data.shortDescription} image={cover} article jsonLd={jsonLd}>
   <DetailLayout
     title={data.title}
     meta={meta}

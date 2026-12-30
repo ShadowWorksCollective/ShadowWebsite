@@ -14,7 +14,9 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "404-page",
-    "run_worker_first": ["/api/*"]
+    // Pages go through the Worker (contact form, www and old-domain redirects); hashed
+    // images, CSS and JS under /_astro/ are served directly, which keeps Worker requests low.
+    "run_worker_first": ["/*", "!/_astro/*"]
   },
   // Contact form email: off until Email Service is set up for shadowworks.studio and
   // shadowworks.light@gmail.com is verified. Without it the form shows its

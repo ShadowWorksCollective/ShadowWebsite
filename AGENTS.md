@@ -117,6 +117,12 @@ slider's limits), the `design` singleton in `keystatic.config.ts`, `src/lib/desi
   On `npm run dev` the form has no backend and shows its "please email us" fallback.
 - Requires the domain's DNS on Cloudflare, Email Routing/Email Service enabled for it,
   and the destination address verified (Cloudflare dashboard > Email).
+- **Search and AI visibility:** `src/lib/schema.ts` adds schema.org JSON-LD (the collective on
+  every page; VisualArtwork / Event / CreativeWork on detail pages), `/llms.txt` is generated from
+  the content, and `BaseLayout`'s `noindex` keeps draft pages (e.g. `about-options/`) out of search.
+  The Worker 301s `www.` and any other host (e.g. the old intheshadow.works, once it's re-registered
+  and added as a Custom Domain) to `https://shadowworks.studio`, mapping old WordPress paths via
+  `OLD_PATHS` in `worker/index.ts`. Pages run the Worker first; `/_astro/*` assets don't.
 - The site is **fully static** apart from that one route — the `/keystatic` admin is
   dev-only (gated to `astro dev` in `astro.config.mjs`).
 - **Scheduled rebuild:** upcoming/past event split is computed at build time and goes stale

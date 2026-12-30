@@ -5,6 +5,7 @@ import DetailLayout from '../../components/DetailLayout.astro';
 import { entryAsset, entryMedia } from '../../lib/images';
 import { getAllWorks, getEventsForWork } from '../../lib/queries';
 import { formatEventDate } from '../../lib/format';
+import { workLd } from '../../lib/schema';
 
 export async function getStaticPaths() {
   const works = await getAllWorks();
@@ -43,10 +44,14 @@ const related = [
     })),
   },
 ];
+const cover = entryAsset(work, data.cover);
+const jsonLd = [
+  workLd({ slug: work.id, title: data.title, year: data.year, description: data.shortDescription, medium: data.medium, image: cover }),
+];
 const link = (w?: typeof work) => (w ? { href: `/works/${w.id}`, title: w.data.title } : undefined);
 ---
 
-<BaseLayout title={data.title} description={data.shortDescription} image={entryAsset(work, data.cover)} article>
+<BaseLayout title={data.title} description={data.shortDescription} image={cover} article jsonLd={jsonLd}>
   <DetailLayout
     title={data.title}
     meta={meta}
