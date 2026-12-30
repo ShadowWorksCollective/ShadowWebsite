@@ -125,9 +125,9 @@ slider's limits), the `design` singleton in `keystatic.config.ts`, `src/lib/desi
   `OLD_PATHS` in `worker/index.ts`. Pages run the Worker first; `/_astro/*` assets don't.
 - The site is **fully static** apart from that one route — the `/keystatic` admin is
   dev-only (gated to `astro dev` in `astro.config.mjs`).
-- **Scheduled rebuild:** upcoming/past event split is computed at build time and goes stale
-  between deploys. `.github/workflows/scheduled-rebuild.yml` pings a Cloudflare deploy hook
-  daily — set the `CLOUDFLARE_DEPLOY_HOOK_URL` repo secret to enable it (needs Git-connected builds).
+- **Upcoming vs past events** needs no rebuild: date-dependent bits (an event's "Upcoming" label
+  and ticket link) carry `data-until` (the event's end, ms) and a tiny script in `BaseLayout` shows
+  or hides them by today's date. Without JavaScript they stay as of the last build.
 
 ## TODO before launch
 - Real photos from the old site are in place (see `docs/live-site-media.md`). Still to do:

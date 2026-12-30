@@ -6,8 +6,9 @@ import { entryAsset, entryMedia } from './images';
 /**
  * The data layer. ALL filtering/sorting lives here so the presentation
  * components stay dumb and the same <IndexTable> can be reused everywhere.
- * Note: getCollection() runs at BUILD time, so "now" is frozen at deploy —
- * schedule a periodic rebuild so the upcoming/past split stays current.
+ * getCollection() runs at BUILD time, so anything that depends on today's date
+ * (an event's "Upcoming" label and ticket link) carries its end time in
+ * `until` and is shown or hidden in the browser (see BaseLayout).
  */
 
 const isProd = import.meta.env.PROD;
@@ -44,24 +45,6 @@ export async function getFeaturedWorks(limit?: number): Promise<Work[]> {
 }
 
 // ---- Events ----------------------------------------------------------------
-
-export async function getUpcomingEvents(limit?: number): Promise<Event[]> {
-  const now = Date.now();
-  const events = (await getCollection('events'))
-    .filter(published)
-    .filter((e) => eventEndTime(e) >= now)
-    .sort((a, b) => a.data.startDate.getTime() - b.data.startDate.getTime());
-  return typeof limit === 'number' ? events.slice(0, limit) : events;
-}
-
-export async function getPastEvents(limit?: number): Promise<Event[]> {
-  const now = Date.now();
-  const events = (await getCollection('events'))
-    .filter(published)
-    .filter((e) => eventEndTime(e) < now)
-    .sort((a, b) => b.data.startDate.getTime() - a.data.startDate.getTime());
-  return typeof limit === 'number' ? events.slice(0, limit) : events;
-}
 
 export async function getAllEvents(): Promise<Event[]> {
   return (await getCollection('events'))
@@ -129,11 +112,12 @@ export interface IndexRow {
   facts: Fact[];
   /** A few gallery images (not the cover) for the expanded row's mini strip. */
   strip: { image: ImageMetadata; alt: string }[];
-  /** Ticket link, only while an event is upcoming. */
+  /** Ticket link, shown only while an event is upcoming. */
   ticketUrl?: string;
   image?: ImageMetadata;
   imageAlt: string;
-  upcoming: boolean;
+  /** Events: when it's over (ms). The "Upcoming" label and ticket link show until then. */
+  until?: number;
   featured: boolean;
   order?: number;
   /** Sort key within a year: event start date, else 0. */
@@ -164,7 +148,7 @@ const stripOf = (entry: Parameters<typeof entryMedia>[0], gallery: Parameters<ty
     .flatMap((m) => (m.type === 'image' ? [{ image: m.image, alt: m.alt }] : []))
     .slice(0, STRIP);
 
-function eventRow(e: Event, now: number, titles: Titles): IndexRow {
+function eventRow(e: Event, titles: Titles): IndexRow {
   const d = e.data;
   const dateLabel = formatEventDate(d.startDate, d.endDate, d.datePrecision);
   return {
@@ -182,10 +166,10 @@ function eventRow(e: Event, now: number, titles: Titles): IndexRow {
       { label: 'Artists', value: d.artists.join(', ') },
     ]),
     strip: stripOf(e, d.gallery),
-    ticketUrl: eventEndTime(e) >= now ? d.ticketUrl : undefined,
+    ticketUrl: d.ticketUrl,
     image: d.poster ? entryAsset(e, d.poster) : undefined,
     imageAlt: d.posterAlt ?? '',
-    upcoming: eventEndTime(e) >= now,
+    until: eventEndTime(e),
     featured: d.featured,
     order: d.order,
     time: d.startDate.getTime(),
@@ -214,7 +198,6 @@ async function workRow(w: Work): Promise<IndexRow> {
     strip: stripOf(w, w.data.gallery),
     image: entryAsset(w, w.data.cover),
     imageAlt: w.data.coverAlt,
-    upcoming: false,
     featured: w.data.featured,
     order: w.data.order,
     time: 0,
@@ -237,7 +220,6 @@ function commissionRow(c: Commission, titles: Titles): IndexRow {
     strip: stripOf(c, c.data.gallery),
     image: entryAsset(c, c.data.cover),
     imageAlt: c.data.coverAlt,
-    upcoming: false,
     featured: c.data.featured,
     order: c.data.order,
     time: 0,
@@ -249,11 +231,10 @@ const byIndexOrder = (a: IndexRow, b: IndexRow): number =>
 
 /** Every published entry as one archive, newest first. Optionally one kind only. */
 export async function getIndexRows(kind?: IndexKind): Promise<IndexRow[]> {
-  const now = Date.now();
   const rows: IndexRow[] = [];
   const titles: Titles = new Map((await getAllWorks()).map((w) => [w.id, w.data.title]));
   if (!kind || kind === 'work') rows.push(...(await Promise.all((await getAllWorks()).map(workRow))));
-  if (!kind || kind === 'event') rows.push(...(await getAllEvents()).map((e) => eventRow(e, now, titles)));
+  if (!kind || kind === 'event') rows.push(...(await getAllEvents()).map((e) => eventRow(e, titles)));
   if (!kind || kind === 'commission') rows.push(...(await getAllCommissions()).map((c) => commissionRow(c, titles)));
   return rows.sort(byIndexOrder);
 }

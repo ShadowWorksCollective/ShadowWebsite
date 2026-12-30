@@ -8,15 +8,17 @@ const fmt = (d: Date, opts: Intl.DateTimeFormatOptions) =>
 export type DatePrecision = 'day' | 'month' | 'year';
 
 /**
- * The moment an event is over, for the upcoming/past split. Year- or
- * month-precision dates last until the end of that year/month.
+ * The moment an event is over, for the upcoming/past split: the end of its last
+ * day, or of its last month/year for month- or year-precision dates. Dates are
+ * calendar days (UTC midnight), so in British Summer Time this is 1am UK time.
  */
 export function eventEnd(start: Date, end?: Date | null, precision: DatePrecision = 'day'): Date {
   const last = end ?? start;
-  if (precision === 'year') return new Date(Date.UTC(last.getUTCFullYear() + 1, 0, 1) - 1);
-  if (precision === 'month')
-    return new Date(Date.UTC(last.getUTCFullYear(), last.getUTCMonth() + 1, 1) - 1);
-  return last;
+  const y = last.getUTCFullYear();
+  const m = last.getUTCMonth();
+  if (precision === 'year') return new Date(Date.UTC(y + 1, 0, 1) - 1);
+  if (precision === 'month') return new Date(Date.UTC(y, m + 1, 1) - 1);
+  return new Date(Date.UTC(y, m, last.getUTCDate() + 1) - 1);
 }
 
 /** Like formatDateRange, but honours a month/year-only precision ("May 2025", "2024"). */

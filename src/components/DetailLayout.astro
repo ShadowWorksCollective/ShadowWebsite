@@ -24,7 +24,8 @@ export interface RelatedList {
 
 interface Props {
   title: string;
-  meta: { label: string; value: string; href?: string }[];
+  /** `until` (ms): show this line only until then, e.g. an event's ticket link. */
+  meta: { label: string; value: string; href?: string; until?: number }[];
   media: Media[];
   related?: RelatedList[];
   prev?: { href: string; title: string };
@@ -34,6 +35,8 @@ interface Props {
 
 const { title, meta, media, related = [], prev, next, back = { href: '/', label: 'Index' } } =
   Astro.props;
+/** Without JavaScript, dated lines (`until`) are as of the last build; BaseLayout updates them. */
+const builtAt = Date.now();
 
 type N = [Visual, number];
 type Block =
@@ -83,8 +86,8 @@ const ratio = (m: Visual) => (m.type === 'image' ? `${m.image.width} / ${m.image
         <dl class="meta">
           {meta.map((m) => (
             <>
-              <dt class="mu">{m.label}</dt>
-              <dd>{m.href ? <a href={m.href} class="hl" target={m.href.startsWith('http') ? '_blank' : undefined} rel="noopener">{m.value}</a> : m.value}</dd>
+              <dt class="mu" data-until={m.until} hidden={(m.until ?? Infinity) < builtAt}>{m.label}</dt>
+              <dd data-until={m.until} hidden={(m.until ?? Infinity) < builtAt}>{m.href ? <a href={m.href} class="hl" target={m.href.startsWith('http') ? '_blank' : undefined} rel="noopener">{m.value}</a> : m.value}</dd>
             </>
           ))}
         </dl>
