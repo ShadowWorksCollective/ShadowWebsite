@@ -32,6 +32,8 @@ const {
   main = false,
 } = Astro.props;
 
+/** Without JavaScript, upcoming/past is as of the last build; BaseLayout updates it on load. */
+const builtAt = Date.now();
 const count = (k?: IndexKind) => (k ? rows.filter((r) => r.kind === k).length : rows.length);
 const counts = Astro.props.counts ?? {
   all: count(),
@@ -95,7 +97,9 @@ const active = current ?? 'all';
               </span>
               <span class="mu hide">
                 {KIND_LABEL[r.kind]}
-                {r.upcoming && ' · Upcoming'}
+                {r.until !== undefined && (
+                  <span data-until={r.until} hidden={r.until < builtAt}> · Upcoming</span>
+                )}
               </span>
               <span class="mu hide">{r.place}</span>
               {r.image ? (
@@ -141,7 +145,7 @@ const active = current ?? 'all';
                     <div class="acts">
                       <a href={r.href} class="open">Open {KIND_LABEL[r.kind].toLowerCase()} →</a>
                       {r.ticketUrl && (
-                        <a href={r.ticketUrl} class="open" target="_blank" rel="noopener">Tickets ↗</a>
+                        <a href={r.ticketUrl} class="open" target="_blank" rel="noopener" data-until={r.until} hidden={(r.until ?? Infinity) < builtAt}>Tickets ↗</a>
                       )}
                     </div>
                   </div>

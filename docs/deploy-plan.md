@@ -72,7 +72,7 @@ change). It replaces `intheshadow.works`, which had expired at Hostinger. The li
 | # | Task | Who |
 |---|------|-----|
 | 22 | Workers Builds is connected: Worker `shadowwebsite`, branch `main`, build command `npm run build`, deploy command `npx wrangler deploy` (see step 13). Every push to `main` deploys | Josh (done) |
-| 23 | Daily rebuild (keeps "upcoming vs past" events correct): `.github/workflows/scheduled-rebuild.yml` was written for Pages deploy hooks. Rewrite it to run `npm ci && npm run deploy` on a daily cron, using a `CLOUDFLARE_API_TOKEN` repo secret | Claude to write, Josh to create the API token and add the secret |
+| 23 | ~~Daily rebuild~~ Not needed: upcoming vs past events is now decided in the browser (`data-until`, see AGENTS.md) | Done |
 | 24 | Content workflow from then on: run `npm run dev`, edit in Keystatic at `localhost:4321/keystatic` (it saves files in the repo), commit, push to `main`, and it deploys. Keystatic is local only and never goes on the live site | Josh, ongoing |
 
 ### Phase 7: Post-launch checks (launch day)

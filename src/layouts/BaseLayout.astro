@@ -76,6 +76,13 @@ const design = await getDesign(); // site-wide look: src/content/settings/design
       </main>
       <Footer />
     </div>
+    <!-- Event "Upcoming" labels and ticket links: show them only until the event is over, by
+         today's date rather than the build's, so the site needs no daily rebuild. -->
+    <script is:inline>
+      document.querySelectorAll('[data-until]').forEach(function (el) {
+        el.hidden = Date.now() > Number(el.dataset.until);
+      });
+    </script>
   </body>
 </html>
 

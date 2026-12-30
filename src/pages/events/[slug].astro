@@ -4,7 +4,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import DetailLayout from '../../components/DetailLayout.astro';
 import { entryAsset, entryMedia } from '../../lib/images';
 import { getAllEvents } from '../../lib/queries';
-import { formatEventDate, kindLabel } from '../../lib/format';
+import { eventEnd, formatEventDate, kindLabel } from '../../lib/format';
 import { eventLd } from '../../lib/schema';
 
 export async function getStaticPaths() {
@@ -29,7 +29,9 @@ const meta = [
   { label: 'Venue', value: data.venue },
   ...(data.city ? [{ label: 'City', value: data.city }] : []),
   ...(artists.length ? [{ label: 'Artists', value: artists.join(', ') }] : []),
-  ...(data.ticketUrl ? [{ label: 'Tickets', value: 'Tickets ↗', href: data.ticketUrl }] : []),
+  ...(data.ticketUrl
+    ? [{ label: 'Tickets', value: 'Tickets ↗', href: data.ticketUrl, until: eventEnd(data.startDate, data.endDate, data.datePrecision).getTime() }]
+    : []),
 ];
 const related = [
   {
