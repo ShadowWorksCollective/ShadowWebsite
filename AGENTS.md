@@ -58,7 +58,8 @@ About's text is one normal Markdoc body: each `##` heading starts a section ("Wh
 heading is a link (the What we do items link to `/events`, `/works`, `/commissions`). Only the
 `intro` (also used on the homepage), lead `image` and pull `quote` are separate fields. Contact
 reads Site settings (email, intro, socials, `faq`) and has one plain form: name, email, message.
-Until the Worker can send email, a failed send offers a mailto link with the message filled in.
+The form only shows when `contactForm` is on (Site settings > Show the contact form); until the
+Worker can send email it stays off and an "Email us" mailto button stands in for it.
 
 ### Event dates
 Archive events ported from the old WordPress site often only have a year. Events carry a
@@ -117,7 +118,7 @@ slider's limits), the `design` singleton in `keystatic.config.ts`, `src/lib/desi
   Cloudflare Email Service (`send_email` binding, free for a verified destination address).
 - Deploy: `npm run deploy` (= `astro build && wrangler deploy`). First time: `npx wrangler login`.
 - Test the Worker + form locally: `npm run preview:cf` (emails are written to `.wrangler/tmp`).
-  On `npm run dev` the form has no backend and shows its "please email us" fallback.
+  On `npm run dev` the form has no backend and offers a mailto link instead.
 - Requires the domain's DNS on Cloudflare, Email Routing/Email Service enabled for it,
   and the destination address verified (Cloudflare dashboard > Email).
 - **Search and AI visibility:** `src/lib/schema.ts` adds schema.org JSON-LD (the collective on

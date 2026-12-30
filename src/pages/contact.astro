@@ -52,10 +52,21 @@ const pretty = (u: string) => u.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$
     </aside>
 
     <div class="main">
-      <section class="blk">
-        <h2 class="h2">Send us a message</h2>
-        <ContactForm email={s.contactEmail} />
-      </section>
+      {
+        s.contactForm ? (
+          <section class="blk">
+            <h2 class="h2">Send us a message</h2>
+            <ContactForm email={s.contactEmail} />
+          </section>
+        ) : (
+          s.contactEmail && (
+            <section class="blk">
+              <h2 class="h2">Send us a message</h2>
+              <a href={`mailto:${s.contactEmail}`} class="email-btn">Email us</a>
+            </section>
+          )
+        )
+      }
 
       {
         s.faq.length > 0 && (
@@ -207,6 +218,21 @@ const pretty = (u: string) => u.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$
     font-weight: var(--intro-w);
     line-height: 1.15;
     letter-spacing: -0.015em;
+  }
+  /* Stands in for the form while it's off (Site settings > Show the contact form). */
+  .email-btn {
+    align-self: flex-start;
+    font-size: var(--c-body);
+    color: var(--bg);
+    background: var(--fg);
+    padding: 0.75em 1.4em;
+    text-decoration: none;
+    transition: opacity 0.15s;
+  }
+  .email-btn:hover,
+  .email-btn:focus-visible {
+    opacity: 0.82;
+    outline: none;
   }
   .faq {
     display: flex;

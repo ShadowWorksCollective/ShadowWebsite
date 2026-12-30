@@ -112,6 +112,7 @@ const settings = defineCollection({
     heroVideoSrc: opt(z.string()), // optional self-hosted loop in public/ (mp4)
     heroVideoWebm: opt(z.string()), // optional webm source in public/
     contactEmail: opt(z.email()),
+    contactForm: z.boolean().default(false), // off until the Worker can send email
     contactText: opt(z.string()),
     location: opt(z.string()),
     faq: z

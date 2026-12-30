@@ -248,6 +248,10 @@ export default config({
         }),
         heroVideoWebm: fields.text({ label: 'Hero video (webm) path', description: 'Optional.' }),
         contactEmail: fields.text({ label: 'Contact email' }),
+        contactForm: fields.checkbox({
+          label: 'Show the contact form',
+          description: 'Only once the site can send email. When off, the Contact page shows an "Email us" button instead.',
+        }),
         contactText: fields.text({ label: 'Contact intro text', multiline: true }),
         location: fields.text({ label: 'Location' }),
         faq: fields.array(
