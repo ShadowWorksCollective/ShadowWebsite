@@ -148,7 +148,7 @@ export default {
       },
       media: {
         label: 'Image shape',
-        hint: 'Crop: large images are cut to 3:2 and half-width ones to 4:5 for a tidy grid. Natural: every image keeps its own shape (carousels always do).',
+        hint: 'For full-width images with no crop of their own. Crop: 16:9 (the first image 3:2). Natural: their own shape. Pairs, trios, features and grids always crop so their edges line up; carousels never do.',
         where: '.detail .media figure',
         options: [
           { label: 'Crop to grid', value: 'crop' },

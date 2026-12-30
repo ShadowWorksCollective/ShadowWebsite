@@ -23,9 +23,12 @@ const opt = <T extends z.ZodTypeAny>(schema: T) =>
 // of text (optionally a chapter heading) shown between them.
 const galleryItem = z.object({
   type: z.enum(['image', 'video', 'text']),
-  // How an image/video sits in the media column; consecutive "carousel" items
-  // share one swipeable strip.
-  layout: z.enum(['auto', 'large', 'half', 'carousel']).default('auto'),
+  // How an image/video sits in the media column (row presets, see src/lib/gallery.ts):
+  // large = full width, half = pair, trio, feature (+ the next two stacked beside it),
+  // grid = contact sheet, carousel = swipeable strip, auto = the page picks.
+  layout: z.enum(['auto', 'large', 'half', 'trio', 'feature', 'grid', 'carousel']).default('auto'),
+  // Crop of a full-width image. auto = 16:9 (3:2 for the first image, own shape for portraits).
+  shape: z.enum(['auto', 'wide', 'cinema', 'classic', 'tall', 'natural']).default('auto'),
   src: opt(z.string()), // co-located filename, e.g. "gallery-1.jpg"
   alt: opt(z.string()),
   provider: opt(z.enum(['youtube', 'vimeo'])),
