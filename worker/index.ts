@@ -49,7 +49,7 @@ async function contact(req: Request, env: Env): Promise<Response> {
       from: { email: env.CONTACT_FROM, name: 'ShadowWorks website' },
       replyTo: { email, name },
       subject: `${topic || 'Website enquiry'}, from ${name}`,
-      text: `${message}\n\n---\nFrom: ${name} <${email}>\nTopic: ${topic || '(none)'}\nSent from the contact form on intheshadow.works. Reply to this email to answer them.`,
+      text: `${message}\n\n---\nFrom: ${name} <${email}>\nTopic: ${topic || '(none)'}\nSent from the contact form on shadowworks.studio. Reply to this email to answer them.`,
     });
   } catch (err) {
     console.error('contact send failed', err);

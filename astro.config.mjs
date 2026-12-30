@@ -35,7 +35,7 @@ const hoverOnlyWhereSupported = {
 
 // https://astro.build/config
 export default defineConfig({
-  site: 'https://intheshadow.works',
+  site: 'https://shadowworks.studio',
   output: 'static',
   image: {
     // Per-image control: components pass explicit `widths`/`sizes` (+ CSS object-fit

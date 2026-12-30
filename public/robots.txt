@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://intheshadow.works/sitemap-index.xml
+Sitemap: https://shadowworks.studio/sitemap-index.xml

@@ -1,8 +1,13 @@
 // Cloudflare Worker that serves the static Astro build (./dist) and handles the
-// contact form at POST /api/contact. Deploy with: npm run build && npx wrangler deploy
+// contact form at POST /api/contact.
+//
+// Live site: the Worker "shadowwebsite" on shadowworks.studio. Cloudflare Workers Builds
+// deploys it on every push to main with `npx wrangler deploy` (no --env). The name must
+// match the Worker in the dashboard, and the domains below must match its Custom Domains,
+// or a deploy may change what the dashboard set.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "shadowworks",
+  "name": "shadowwebsite",
   "main": "worker/index.ts",
   "compatibility_date": "2026-12-01",
   "assets": {
@@ -11,25 +16,27 @@
     "not_found_handling": "404-page",
     "run_worker_first": ["/api/*"]
   },
-  // Only lets the form send to this one (verified) inbox.
-  "send_email": [
-    { "name": "EMAIL", "destination_address": "shadowworks.light@gmail.com" }
-  ],
+  // Contact form email: off until Email Service is set up for shadowworks.studio and
+  // shadowworks.light@gmail.com is verified. Without it the form shows its
+  // "please email us" fallback. To turn it on, uncomment this block and redeploy:
+  // "send_email": [
+  //   { "name": "EMAIL", "destination_address": "shadowworks.light@gmail.com" }
+  // ],
   "vars": {
     "CONTACT_TO": "shadowworks.light@gmail.com",
-    "CONTACT_FROM": "website@intheshadow.works"
+    "CONTACT_FROM": "website@shadowworks.studio"
   },
   "routes": [
-    { "pattern": "intheshadow.works", "custom_domain": true },
-    { "pattern": "www.intheshadow.works", "custom_domain": true }
+    { "pattern": "shadowworks.studio", "custom_domain": true },
+    { "pattern": "www.shadowworks.studio", "custom_domain": true }
   ],
   "env": {
     // Team test copy: npm run deploy:preview
-    // -> https://shadowwebsite.<your-subdomain>.workers.dev
-    // No custom domain and no email (the form shows its "please email us" fallback),
-    // and every response says noindex so search engines keep it out.
+    // -> https://shadowwebsite-preview.<your-subdomain>.workers.dev
+    // A separate Worker with no custom domain and no email (the form shows its
+    // "please email us" fallback), and every response says noindex so search engines keep it out.
     "preview": {
-      "name": "shadowwebsite",
+      "name": "shadowwebsite-preview",
       "workers_dev": true,
       "routes": [], // don't inherit the custom domains above
       "assets": {
