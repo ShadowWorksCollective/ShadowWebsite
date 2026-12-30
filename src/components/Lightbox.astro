@@ -2,8 +2,8 @@
 /**
  * Full-screen photo viewer for detail pages. Any `button[data-lb]` inside `[data-lb-scope]`
  * opens it (DetailLayout puts one on every photo; `data-lb` is the large file's URL).
- * Whole photo, as big as the screen allows. Click or tap the photo (or pinch on a trackpad)
- * to zoom; drag or scroll to look around. ← → (or a swipe) for the previous/next photo;
+ * The whole photo, as big as the screen allows. Scroll, pinch or double-click to zoom; drag to
+ * look around. ← → (or a swipe) for the previous/next photo;
  * Esc, the close button or a click outside the photo closes it.
  */
 ---
@@ -33,14 +33,42 @@
     const cap = dialog.querySelector<HTMLElement>('[data-lb-cap]')!;
     const photos = () => [...scope.querySelectorAll<HTMLButtonElement>('button[data-lb]')];
     let at = 0;
-    let zoomed = false;
+
+    // Zoom is a scale and an offset on the photo as it fits the screen (scale 1 = whole photo).
+    let s = 1;
+    let tx = 0;
+    let ty = 0;
+    const MAX = 6;
+    const apply = () => {
+      img.style.transform = s === 1 ? '' : `translate(${tx}px, ${ty}px) scale(${s})`;
+      dialog.classList.toggle('zoomed', s > 1);
+    };
+    const reset = () => {
+      s = 1;
+      tx = ty = 0;
+      apply();
+    };
+    // Zoom to `next`, keeping the point (x, y) on screen where it was.
+    const zoomAt = (next: number, x: number, y: number) => {
+      next = Math.min(MAX, Math.max(1, next));
+      if (next === 1) return reset();
+      const r = img.getBoundingClientRect(); // includes the current transform
+      const ox = r.left - tx; // where the unzoomed photo's corner sits
+      const oy = r.top - ty;
+      const u = (x - ox - tx) / s;
+      const v = (y - oy - ty) / s;
+      tx = x - ox - u * next;
+      ty = y - oy - v * next;
+      s = next;
+      apply();
+    };
 
     const show = (i: number) => {
       const list = photos();
       at = (i + list.length) % list.length;
       const b = list[at];
       const thumb = b.querySelector('img');
-      setZoom(false);
+      reset();
       // The thumbnail at once, then the large file when it has loaded.
       img.src = thumb?.currentSrc || b.dataset.lb!;
       img.alt = thumb?.alt ?? '';
@@ -53,25 +81,6 @@
       for (const d of [1, -1]) new Image().src = list[(at + d + list.length) % list.length].dataset.lb!;
     };
 
-    // Zoomed: the photo at its full size (at least twice the fitted size), keeping the
-    // point under the pointer where it was.
-    const setZoom = (on: boolean, x?: number, y?: number) => {
-      const r = img.getBoundingClientRect();
-      const fx = x === undefined ? 0.5 : (x - r.left) / r.width;
-      const fy = y === undefined ? 0.5 : (y - r.top) / r.height;
-      zoomed = on;
-      dialog.classList.toggle('zoomed', on);
-      if (!on) {
-        img.style.width = '';
-        return;
-      }
-      const b = photos()[at];
-      const natural = Math.min(Number(b.dataset.lbW) || 0, 2560);
-      img.style.width = `${Math.max(natural, r.width * 2)}px`;
-      stage.scrollLeft = img.offsetWidth * fx - (x ?? stage.clientWidth / 2) + stage.getBoundingClientRect().left;
-      stage.scrollTop = img.offsetHeight * fy - (y ?? stage.clientHeight / 2) + stage.getBoundingClientRect().top;
-    };
-
     const open = (b: HTMLButtonElement) => {
       show(photos().indexOf(b));
       document.documentElement.style.overflow = 'hidden';
@@ -79,7 +88,7 @@
     };
     dialog.addEventListener('close', () => {
       document.documentElement.style.overflow = '';
-      setZoom(false);
+      reset();
       photos()[at]?.focus({ preventScroll: true });
     });
 
@@ -101,50 +110,69 @@
         show(at + (e.key === 'ArrowRight' ? 1 : -1));
       }
     });
+    addEventListener('resize', reset);
 
-    // Pointer: a click on the photo zooms, a drag pans (zoomed) or swipes (not zoomed),
-    // a click anywhere outside the photo and the buttons closes.
-    let down: { x: number; y: number; left: number; top: number; moved: boolean } | null = null;
-    let dragged = false; // the last press moved, so its click is not a click
-    stage.addEventListener('pointerdown', (e) => {
-      down = { x: e.clientX, y: e.clientY, left: stage.scrollLeft, top: stage.scrollTop, moved: false };
-    });
-    stage.addEventListener('pointermove', (e) => {
-      if (!down) return;
-      const dx = e.clientX - down.x;
-      const dy = e.clientY - down.y;
-      if (Math.abs(dx) + Math.abs(dy) > 6) down.moved = true;
-      if (zoomed && e.pointerType === 'mouse' && e.buttons) {
-        stage.scrollLeft = down.left - dx;
-        stage.scrollTop = down.top - dy;
-      }
-    });
-    stage.addEventListener('pointerup', (e) => {
-      const d = down;
-      down = null;
-      if (!d) return;
-      dragged = d.moved;
-      const dx = e.clientX - d.x;
-      if (!zoomed && d.moved && e.pointerType !== 'mouse' && Math.abs(dx) > 50) show(at + (dx < 0 ? 1 : -1));
-    });
-    stage.addEventListener('click', (e) => {
-      if (dragged) return void (dragged = false);
-      if (e.target === img) setZoom(!zoomed, e.clientX, e.clientY);
-      else if (!zoomed) dialog.close();
-      else setZoom(false);
-    });
-    // Trackpad pinch (and ctrl + wheel) zooms in and out.
+    // Scroll wheel and trackpad pinch zoom around the pointer.
     stage.addEventListener(
       'wheel',
       (e) => {
-        if (!e.ctrlKey) return;
         e.preventDefault();
-        if ((e.deltaY < 0) !== zoomed) setZoom(e.deltaY < 0, e.clientX, e.clientY);
+        const unit = e.deltaMode === 1 ? 16 : 1;
+        zoomAt(s * Math.exp(-e.deltaY * unit * (e.ctrlKey ? 0.01 : 0.0015)), e.clientX, e.clientY);
       },
       { passive: false },
     );
-    // A click on the backdrop itself.
-    dialog.addEventListener('click', (e) => e.target === dialog && dialog.close());
+    // Double-click (or double-tap) jumps between the whole photo and close up.
+    img.addEventListener('dblclick', (e) => (s > 1 ? reset() : zoomAt(2.5, e.clientX, e.clientY)));
+
+    // Pointers: drag pans a zoomed photo; two fingers pinch; a swipe at full view changes photo;
+    // a click (not a drag) outside the photo closes.
+    const pts = new Map<number, { x: number; y: number }>();
+    let start: { x: number; y: number; moved: boolean } | null = null;
+    let pinch: { d: number; s: number } | null = null;
+    const dist = () => {
+      const [a, b] = [...pts.values()];
+      return Math.hypot(a.x - b.x, a.y - b.y);
+    };
+    stage.addEventListener('pointerdown', (e) => {
+      if ((e.target as HTMLElement).closest('button')) return;
+      stage.setPointerCapture(e.pointerId);
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pts.size === 1) start = { x: e.clientX, y: e.clientY, moved: false };
+      if (pts.size === 2) pinch = { d: dist(), s };
+    });
+    stage.addEventListener('pointermove', (e) => {
+      const p = pts.get(e.pointerId);
+      if (!p) return;
+      const dx = e.clientX - p.x;
+      const dy = e.clientY - p.y;
+      p.x = e.clientX;
+      p.y = e.clientY;
+      if (start && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 6) start.moved = true;
+      if (pinch && pts.size === 2) {
+        const [a, b] = [...pts.values()];
+        zoomAt((pinch.s * dist()) / pinch.d, (a.x + b.x) / 2, (a.y + b.y) / 2);
+      } else if (s > 1) {
+        tx += dx;
+        ty += dy;
+        apply();
+      }
+    });
+    const up = (e: PointerEvent) => {
+      if (!pts.delete(e.pointerId)) return;
+      if (pts.size < 2) pinch = null;
+      if (pts.size || !start) return;
+      const st = start;
+      start = null;
+      const dx = e.clientX - st.x;
+      if (st.moved) {
+        if (s === 1 && e.pointerType !== 'mouse' && Math.abs(dx) > 50) show(at + (dx < 0 ? 1 : -1));
+        return;
+      }
+      if (e.type === 'pointerup' && e.target !== img) dialog.close();
+    };
+    stage.addEventListener('pointerup', up);
+    stage.addEventListener('pointercancel', up);
   }
 </script>
 
@@ -172,43 +200,36 @@
     background: var(--bg);
   }
   .lb-stage {
+    position: relative;
     flex: 1 1 auto;
     min-height: 0;
     overflow: hidden;
-    padding: 16px;
+    touch-action: none; /* pinch and swipe are handled by the script */
   }
+  /* The whole photo, fitted inside the stage: never wider or taller than it. */
   .lb-pan {
-    width: 100%;
-    height: 100%;
-    display: grid;
-    place-items: center;
+    position: absolute;
+    inset: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
   }
   .lb-stage img {
     display: block;
     max-width: 100%;
     max-height: 100%;
+    width: auto;
+    height: auto;
     object-fit: contain;
-    cursor: zoom-in;
+    transform-origin: 0 0;
     user-select: none;
     -webkit-user-drag: none;
   }
-  /* Zoomed: the photo at full size; scroll or drag to move around it. */
   .lb.zoomed .lb-stage {
-    overflow: auto;
-    padding: 0;
-    scrollbar-width: none;
+    cursor: grab;
   }
-  .lb.zoomed .lb-pan {
-    width: max-content;
-    height: max-content;
-    min-width: 100%;
-    min-height: 100%;
-  }
-  .lb.zoomed img {
-    max-width: none;
-    max-height: none;
-    height: auto;
-    cursor: zoom-out;
+  .lb.zoomed .lb-stage:active {
+    cursor: grabbing;
   }
   .lb-bar {
     flex: none;

@@ -53,7 +53,7 @@ row; a short row drops to the next size down, so there are no holes. Full-width 
 `shape` crop (`auto` = 16:9, the first image 3:2, portraits uncropped). The focus point
 (`crop.focus`, set in the visual editor) decides what stays in frame. On phones a trio becomes one
 photo then a pair, and a feature its large photo then a pair. Any photo opens full screen in
-`Lightbox` (zoom, ← →, Esc, click outside to close).
+`Lightbox` (whole photo first; scroll, pinch or double-click to zoom, drag to pan; ← →, Esc, click outside to close).
 A Text item with a `heading` starts
 a **chapter**: the text column moves in step with the images as the page scrolls, and if a heading
 in the body has the same words the two line up at that chapter. 2+ chapters get a chapter list. See
