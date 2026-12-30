@@ -33,7 +33,6 @@ async function contact(req: Request, env: Env): Promise<Response> {
 
   const name = clean(form.get('name'), 200).replace(/\n/g, ' ');
   const email = clean(form.get('email'), 200);
-  const topic = clean(form.get('topic'), 100).replace(/\n/g, ' ');
   const message = clean(form.get('message'), 10000);
 
   if (!name || !message || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -48,8 +47,8 @@ async function contact(req: Request, env: Env): Promise<Response> {
       to: env.CONTACT_TO,
       from: { email: env.CONTACT_FROM, name: 'ShadowWorks website' },
       replyTo: { email, name },
-      subject: `${topic || 'Website enquiry'}, from ${name}`,
-      text: `${message}\n\n---\nFrom: ${name} <${email}>\nTopic: ${topic || '(none)'}\nSent from the contact form on shadowworks.studio. Reply to this email to answer them.`,
+      subject: `Website enquiry, from ${name}`,
+      text: `${message}\n\n---\nFrom: ${name} <${email}>\nSent from the contact form on shadowworks.studio. Reply to this email to answer them.`,
     });
   } catch (err) {
     console.error('contact send failed', err);

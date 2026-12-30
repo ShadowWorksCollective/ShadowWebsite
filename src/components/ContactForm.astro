@@ -1,47 +1,14 @@
 ---
-/* The contact form, shared by the Contact page options.
-   Posts to /api/contact (worker/index.ts). The enquiry types are radio buttons
-   named "topic"; picking one fills an empty message with that type's questions.
-   picker="rows": big rows with a line of description (a first step on its own).
-   picker="chips": compact inverted-highlight chips inside the form. */
-interface Enquiry {
-  title: string;
-  text: string;
-  subject: string;
-  prompt: string;
-}
+/* The contact form. Posts to /api/contact (worker/index.ts).
+   Until the Worker can send email, a failed send offers to open the visitor's
+   own email app with their message already in it, so nothing they wrote is lost. */
 interface Props {
-  enquiries: Enquiry[];
   email?: string;
-  picker?: 'rows' | 'chips';
 }
-const { enquiries, email, picker = 'chips' } = Astro.props;
-const topics = [
-  ...enquiries.map((e) => ({ title: e.title, text: e.text, value: e.subject, prompt: e.prompt })),
-  { title: 'Something else', text: 'Anything else, from collaborations to questions about a past show.', value: 'General enquiry', prompt: '' },
-];
-const num = (i: number) => String(i + 1).padStart(2, '0');
+const { email } = Astro.props;
 ---
 
-<form class:list={['cf', `cf--${picker}`]} action="/api/contact" method="post" data-contact data-email={email}>
-  <fieldset class="topics">
-    <legend class="field-label">What is it about?</legend>
-    <div class="topic-list">
-      {
-        topics.map((t, i) => (
-          <label class="topic">
-            <input type="radio" name="topic" value={t.value} data-prompt={t.prompt} checked={i === 0} />
-            <span class="topic-box">
-              {picker === 'rows' && <span class="topic-n">{num(i)}</span>}
-              <span class="topic-title">{t.title}</span>
-              {picker === 'rows' && <span class="topic-text">{t.text}</span>}
-            </span>
-          </label>
-        ))
-      }
-    </div>
-  </fieldset>
-
+<form class="cf" action="/api/contact" method="post" data-contact data-email={email}>
   <div class="pair">
     <label>
       <span class="field-label">Name</span>
@@ -63,6 +30,7 @@ const num = (i: number) => String(i + 1).padStart(2, '0');
   <div class="send">
     <button type="submit" class="submit">Send message</button>
     <p class="status" role="status" aria-live="polite"></p>
+    <a class="hl mailto" hidden></a>
   </div>
 </form>
 
@@ -72,59 +40,42 @@ const num = (i: number) => String(i + 1).padStart(2, '0');
     const button = form.querySelector<HTMLButtonElement>('button[type=submit]')!;
     const t = form.querySelector<HTMLInputElement>('input[name=t]')!;
     const message = form.querySelector<HTMLTextAreaElement>('textarea[name=message]')!;
-    const radios = [...form.querySelectorAll<HTMLInputElement>('input[name=topic]')];
+    const mailto = form.querySelector<HTMLAnchorElement>('.mailto')!;
     t.value = String(Date.now());
 
-    // Fill the message with the picked type's questions. If the visitor has
-    // only answered the previous type's questions, swap to the new ones, keeping
-    // every answer they gave. Free writing is never touched.
-    const lines = (p?: string) => (p ?? '').split('\n').map((l) => l.trim()).filter(Boolean);
-    // Every question of every type, longest first, to recognise answered lines.
-    const all = [...new Set(radios.flatMap((x) => lines(x.dataset.prompt)))].sort((a, b) => b.length - a.length);
-    const fill = () => {
-      const r = radios.find((x) => x.checked);
-      if (!r) return;
-      const next = lines(r.dataset.prompt);
-      const current = lines(message.value);
-      const label = (l: string) => all.find((q) => l.startsWith(q));
-      if (current.every(label)) {
-        const answers = new Map(current.map((l) => [label(l)!, l]));
-        // Answered questions the new type doesn't ask are kept underneath.
-        const kept = current.filter((l) => l !== label(l) && !next.includes(label(l)!));
-        const out = [...next.map((q) => answers.get(q) ?? q), ...kept];
-        message.value = out.length ? out.join('\n') + '\n' : '';
-      }
-      // The plain email link (data-mail-follow) starts an email of this type too.
-      const subject = r.value;
-      const body = `Hi ShadowWorks,\n\n${next.length ? next.join('\n') + '\n\n' : ''}`;
-      document.querySelectorAll<HTMLAnchorElement>('a[data-mail-follow]').forEach((a) => {
-        const to = a.href.replace(/^mailto:/, '').split('?')[0];
-        a.href = `mailto:${to}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-      });
-    };
-    radios.forEach((r) => r.addEventListener('change', fill));
-    fill();
-
     const email = form.dataset.email;
-    const fallback = `Sorry, that didn't send. Please email us${email ? ` at ${email}` : ''}.`;
+    // Can't send from the site (email not set up yet, or a network error): offer
+    // the visitor's own email app, with what they wrote already filled in.
+    const fallback = () => {
+      if (!email) {
+        status.textContent = "Sorry, that didn't send.";
+        return;
+      }
+      const name = (form.elements.namedItem('name') as HTMLInputElement).value.trim();
+      const subject = `Website enquiry${name ? `, from ${name}` : ''}`;
+      mailto.href = `mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(message.value)}`;
+      mailto.hidden = false;
+      mailto.textContent = `Email your message to ${email} instead`;
+      status.textContent = "Sorry, that didn't send.";
+    };
     form.addEventListener('submit', async (ev) => {
       ev.preventDefault();
       button.disabled = true;
       status.textContent = 'Sending…';
+      mailto.hidden = true;
       try {
         const res = await fetch(form.action, { method: 'POST', body: new FormData(form) });
         const data = await res.json().catch(() => ({}));
         if (res.ok && data.ok) {
           form.reset();
-          message.value = '';
-          fill();
           t.value = String(Date.now());
           status.textContent = 'Thanks, your message is on its way. We will get back to you soon.';
         } else {
-          status.textContent = res.status === 400 && data.error ? data.error : fallback;
+          if (res.status === 400 && data.error) status.textContent = data.error;
+          else fallback();
         }
       } catch {
-        status.textContent = fallback;
+        fallback();
       }
       button.disabled = false;
     });
@@ -157,7 +108,7 @@ const num = (i: number) => String(i + 1).padStart(2, '0');
   }
 
   /* Fields: a thin white/black outline that thickens on focus. */
-  input:not([type='radio']),
+  input,
   textarea {
     font: inherit;
     font-size: var(--c-body);
@@ -174,89 +125,10 @@ const num = (i: number) => String(i + 1).padStart(2, '0');
     resize: vertical;
     min-height: 10em;
   }
-  input:not([type='radio']):focus,
+  input:focus,
   textarea:focus {
     outline: none;
     box-shadow: inset 0 0 0 1px var(--fg);
-  }
-
-  /* Enquiry types. */
-  .topics {
-    border: 0;
-    margin: 0;
-    padding: 0;
-    min-width: 0;
-  }
-  .topics legend {
-    padding: 0;
-  }
-  .topic {
-    position: relative;
-    cursor: pointer;
-  }
-  .topic input {
-    position: absolute;
-    opacity: 0;
-    pointer-events: none;
-  }
-  .topic-box {
-    display: block;
-    transition: background-color 0.15s, color 0.15s, box-shadow 0.15s;
-  }
-  .topic-box {
-    box-shadow: inset 0 0 0 1px var(--fg);
-  }
-  .topic:hover .topic-box {
-    box-shadow: inset 0 0 0 2px var(--fg);
-  }
-  .topic input:checked + .topic-box {
-    background: var(--fg);
-    color: var(--bg);
-  }
-  .topic input:focus-visible + .topic-box {
-    outline: 1px solid var(--fg);
-    outline-offset: 2px;
-  }
-
-  /* chips */
-  .cf--chips .topic-list {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-  .cf--chips .topic-box {
-    font-size: var(--c-body);
-    padding: 0.45em 0.8em;
-  }
-
-  /* rows */
-  .cf--rows .topic-list {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
-    gap: 6px;
-  }
-  .cf--rows .topic-box {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    gap: 6px 16px;
-    align-content: start;
-    height: 100%;
-    padding: 18px 20px 20px;
-  }
-  .topic-n {
-    font-size: var(--c-small);
-    opacity: 0.6;
-    padding-top: 0.35em;
-  }
-  .cf--rows .topic-title {
-    font-size: var(--c-item);
-    line-height: 1.25;
-  }
-  .topic-text {
-    grid-column: 2;
-    font-size: var(--c-small);
-    line-height: 1.55;
-    opacity: 0.7;
   }
 
   .trap {
@@ -288,8 +160,17 @@ const num = (i: number) => String(i + 1).padStart(2, '0');
     opacity: 0.5;
     cursor: wait;
   }
-  .status {
+  .status,
+  .mailto {
     font-size: var(--c-body);
+  }
+  .status {
     color: var(--mu);
+  }
+  .mailto[hidden] {
+    display: none;
+  }
+  .mailto {
+    overflow-wrap: anywhere;
   }
 </style>

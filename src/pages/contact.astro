@@ -1,7 +1,7 @@
 ---
 /* Contact: two columns.
    Left (pinned under the header): heading, intro, email, where else to find us.
-   Right: the form with enquiry-type chips, then the questions (collapsible). */
+   Right: the form, then the questions (collapsible). */
 import BaseLayout from '../layouts/BaseLayout.astro';
 import ContactForm from '../components/ContactForm.astro';
 import { getSettings } from '../lib/queries';
@@ -24,7 +24,7 @@ const pretty = (u: string) => u.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$
             <div>
               <dt>Email</dt>
               <dd class="mail">
-                <a href={`mailto:${s.contactEmail}`} class="hl big" data-mail-follow>{s.contactEmail}</a>
+                <a href={`mailto:${s.contactEmail}`} class="hl big">{s.contactEmail}</a>
                 <button type="button" class="hl copy" data-copy={s.contactEmail}>Copy</button>
               </dd>
             </div>
@@ -52,10 +52,21 @@ const pretty = (u: string) => u.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$
     </aside>
 
     <div class="main">
-      <section class="blk">
-        <h2 class="h2">Send us a message</h2>
-        <ContactForm enquiries={s.enquiries} email={s.contactEmail} picker="chips" />
-      </section>
+      {
+        s.contactForm ? (
+          <section class="blk">
+            <h2 class="h2">Send us a message</h2>
+            <ContactForm email={s.contactEmail} />
+          </section>
+        ) : (
+          s.contactEmail && (
+            <section class="blk">
+              <h2 class="h2">Send us a message</h2>
+              <a href={`mailto:${s.contactEmail}`} class="email-btn">Email us</a>
+            </section>
+          )
+        )
+      }
 
       {
         s.faq.length > 0 && (
@@ -207,6 +218,21 @@ const pretty = (u: string) => u.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$
     font-weight: var(--intro-w);
     line-height: 1.15;
     letter-spacing: -0.015em;
+  }
+  /* Stands in for the form while it's off (Site settings > Show the contact form). */
+  .email-btn {
+    align-self: flex-start;
+    font-size: var(--c-body);
+    color: var(--bg);
+    background: var(--fg);
+    padding: 0.75em 1.4em;
+    text-decoration: none;
+    transition: opacity 0.15s;
+  }
+  .email-btn:hover,
+  .email-btn:focus-visible {
+    opacity: 0.82;
+    outline: none;
   }
   .faq {
     display: flex;
