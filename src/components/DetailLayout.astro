@@ -1,21 +1,23 @@
 ---
-import { Image } from 'astro:assets';
+import { Image, getImage } from 'astro:assets';
 import type { Media } from '../lib/images';
 import VideoEmbed from './VideoEmbed.astro';
 import { chapterId } from '../lib/format';
+import { buildRows, fullShape, type Cell as GCell, type Visual } from '../lib/gallery';
+import Lightbox from './Lightbox.astro';
 
 /**
  * The one detail layout for works, events and commissions ("03 Index"):
  * a sticky text column (title, facts, body, related lists) and the media column
  * on the right. The page scroll moves both: the text travels in step with the media.
  *
- * Media items are laid out by their `layout`: large (full width), half (pairs
- * side by side), carousel (consecutive carousel items share one swipeable
- * strip) or auto (full width, portraits pair up). Text items sit between them;
+ * Media items are grouped into rows by their Size (`layout`): full width, pair, trio,
+ * feature + two stacked, grid, carousel, or auto (see src/lib/gallery.ts). Each row
+ * crops to a fixed shape; a photo's focus point picks what stays in frame, and a click
+ * opens it whole in the full-screen viewer. Text items sit between rows;
  * one with a heading starts a chapter. When a heading in the body has the same
  * words, the two line up as that chapter reaches the top.
  */
-type Visual = Exclude<Media, { type: 'text' }>;
 
 export interface RelatedList {
   heading: string;
@@ -35,43 +37,33 @@ interface Props {
 const { title, meta, media, related = [], prev, next, back = { href: '/', label: 'Index' } } =
   Astro.props;
 
-type N = [Visual, number];
-type Block =
-  | { kind: 'full'; lead: boolean; item: N }
-  | { kind: 'pair'; items: N[] }
-  | { kind: 'strip'; items: N[] }
-  | { kind: 'text'; heading?: string; id?: string; paras: string[] };
-
-const isPortrait = (m: Visual) => m.type === 'image' && m.image.height > m.image.width;
-const blocks: Block[] = [];
-let n = 0;
-for (const m of media) {
-  const last = blocks.at(-1);
-  if (m.type === 'text') {
-    blocks.push({
-      kind: 'text',
-      heading: m.heading,
-      id: m.heading ? chapterId(m.heading) : undefined,
-      paras: (m.text ?? '').split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean),
-    });
-    continue;
-  }
-  const item: N = [m, ++n];
-  const layout = m.layout === 'auto' ? (n > 1 && isPortrait(m) ? 'half' : 'large') : m.layout;
-  if (layout === 'carousel') {
-    if (last?.kind === 'strip') last.items.push(item);
-    else blocks.push({ kind: 'strip', items: [item] });
-  } else if (layout === 'half') {
-    if (last?.kind === 'pair' && last.items.length === 1) last.items.push(item);
-    else blocks.push({ kind: 'pair', items: [item] });
-  } else {
-    blocks.push({ kind: 'full', lead: n === 1, item });
-  }
-}
-const total = n;
+type Cell = GCell;
+const { rows, total } = buildRows(media);
+// Each image's large file for the full-screen viewer, made only for the viewer.
+const big = new Map<Visual, string>();
+for (const m of media)
+  if (m.type === 'image')
+    big.set(m, (await getImage({ src: m.image, width: Math.min(m.image.width, 2560), format: 'webp' })).src);
+const blocks = rows.map((r) =>
+  r.kind === 'text'
+    ? {
+        ...r,
+        id: r.heading ? chapterId(r.heading) : undefined,
+        paras: (r.text ?? '').split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean),
+      }
+    : r,
+);
 const chapters = blocks.flatMap((b) => (b.kind === 'text' && b.heading && b.id ? [{ id: b.id, heading: b.heading }] : []));
 const num = (i: number) => String(i).padStart(2, '0');
-const ratio = (m: Visual) => (m.type === 'image' ? `${m.image.width} / ${m.image.height}` : '16 / 9');
+const COL = '(min-width: 860px) calc(100vw - 440px), 100vw';
+const sizesFor: Record<string, string> = {
+  full: COL,
+  pair: '(min-width: 860px) calc(50vw - 220px), 50vw',
+  trio: '(min-width: 860px) calc(33vw - 150px), 50vw',
+  feature: '(min-width: 860px) calc(66vw - 300px), 100vw',
+  stack: '(min-width: 860px) calc(33vw - 150px), 50vw',
+  grid: '(min-width: 860px) calc(25vw - 110px), 33vw',
+};
 ---
 
 <article class="detail" data-detail>
@@ -126,7 +118,7 @@ const ratio = (m: Visual) => (m.type === 'image' ? `${m.image.width} / ${m.image
     <div class="room" data-room aria-hidden="true"></div>
   </aside>
 
-  <div class="media">
+  <div class="media" data-lb-scope>
     {
       blocks.map((b) => {
         if (b.kind === 'text')
@@ -136,24 +128,29 @@ const ratio = (m: Visual) => (m.type === 'image' ? `${m.image.width} / ${m.image
               {b.paras.map((p) => <p>{p}</p>)}
             </section>
           );
+        // One photo or video: the photo opens large in the viewer when clicked.
+        const fig = ({ m, n }: Cell, cls: string, sizes: string, opts: { eager?: boolean; style?: string } = {}) => (
+          <figure class:list={['m', cls, m.type === 'video' && 'm-video']} style={opts.style}>
+            {m.type === 'image' ? (
+              <button type="button" class="frame" data-lb={big.get(m)} data-lb-w={m.image.width} data-lb-h={m.image.height} data-lb-n={num(n)} aria-label={`Open photo ${num(n)} large`}>
+                <Image src={m.image} alt={m.alt} widths={[480, 800, 1200, 1600, 2000]} sizes={sizes} loading={opts.eager ? 'eager' : 'lazy'} draggable="false" />
+              </button>
+            ) : (
+              <div class="frame"><VideoEmbed provider={m.provider} videoId={m.videoId} /></div>
+            )}
+            {(total > 1 || m.caption) && (
+              <figcaption><span class="mu">{num(n)} / {num(total)}</span>{m.caption && <span>{m.caption}</span>}</figcaption>
+            )}
+          </figure>
+        );
         if (b.kind === 'strip')
           return (
             <div class="strip" data-strip>
               <div class="strip-scroll" data-strip-scroll tabindex="0" aria-label="Image carousel, scroll sideways">
-                {b.items.map(([m, i]) =>
-                  m.type === 'image' ? (
-                    <figure class="s-item" style={`--ar:${(m.image.width / m.image.height).toFixed(4)}`}>
-                      <div class="frame">
-                        <Image src={m.image} alt={m.alt} widths={[480, 800, 1200]} sizes="(min-width: 860px) 640px, 85vw" loading="lazy" draggable="false" />
-                      </div>
-                      <figcaption><span class="mu">{num(i)}</span>{m.caption && <span>{m.caption}</span>}</figcaption>
-                    </figure>
-                  ) : (
-                    <figure class="s-item" style="--ar:1.7778">
-                      <div class="frame"><VideoEmbed provider={m.provider} videoId={m.videoId} /></div>
-                      <figcaption><span class="mu">{num(i)}</span>{m.caption && <span>{m.caption}</span>}</figcaption>
-                    </figure>
-                  ),
+                {b.cells.map((c) =>
+                  fig(c, 's-item', '(min-width: 860px) 640px, 85vw', {
+                    style: `--ar:${c.m.type === 'image' ? (c.m.image.width / c.m.image.height).toFixed(4) : '1.7778'}`,
+                  }),
                 )}
               </div>
               <div class="strip-bar">
@@ -164,32 +161,27 @@ const ratio = (m: Visual) => (m.type === 'image' ? `${m.image.width} / ${m.image
               </div>
             </div>
           );
-        const items = b.kind === 'full' ? [b.item] : b.items;
-        const one = ([m, i]: N, cls: string, sizes: string, eager = false) =>
-          m.type === 'image' ? (
-            <figure class:list={['m', cls]}>
-              <div class="frame" style={`--ar-nat:${ratio(m)}`}>
-                <Image src={m.image} alt={m.alt} widths={[640, 1000, 1400, 1920]} sizes={sizes} loading={eager ? 'eager' : 'lazy'} />
-              </div>
-              {(total > 1 || m.caption) && (
-                <figcaption><span class="mu">{num(i)} / {num(total)}</span>{m.caption && <span>{m.caption}</span>}</figcaption>
-              )}
-            </figure>
-          ) : (
-            <figure class:list={['m', 'm-video', cls]}>
-              <VideoEmbed provider={m.provider} videoId={m.videoId} />
-              <figcaption><span class="mu">{num(i)} / {num(total)}</span>{m.caption && <span>{m.caption}</span>}</figcaption>
-            </figure>
+        if (b.kind === 'full') {
+          const s = fullShape(b.cell.m, b.lead);
+          return fig(b.cell, s.natural ? 'full natural' : s.auto ? 'full auto-shape' : 'full', COL, {
+            eager: b.lead,
+            style: `--ar:${s.ar}` + (b.cell.m.type === 'image' ? `;--ar-nat:${b.cell.m.image.width} / ${b.cell.m.image.height}` : ''),
+          });
+        }
+        if (b.kind === 'feature')
+          return (
+            <div class:list={['row', 'feature', b.side]}>
+              {fig(b.cells[0], 'big', sizesFor.feature)}
+              {b.cells.slice(1).map((c) => fig(c, 'small', sizesFor.stack))}
+            </div>
           );
-        return b.kind === 'full' ? (
-          one(b.item, b.lead ? 'lead' : 'large', '(min-width: 860px) calc(100vw - 440px), 100vw', b.lead)
-        ) : (
-          <div class="pair">{items.map((it) => one(it, 'half', '(min-width: 860px) calc(50vw - 220px), 100vw'))}</div>
-        );
+        return <div class:list={['row', b.kind]}>{b.cells.map((c) => fig(c, 'cell', sizesFor[b.kind]))}</div>;
       })
     }
   </div>
 </article>
+
+<Lightbox />
 
 {
   (prev || next) && (
@@ -228,9 +220,15 @@ const ratio = (m: Visual) => (m.type === 'image' ? `${m.image.width} / ${m.image
     sc.addEventListener('pointerdown', (e) => {
       if (e.pointerType !== 'mouse') return;
       down = { x: e.clientX, left: sc.scrollLeft };
+      delete sc.dataset.moved;
       sc.classList.add('dragging');
     });
-    window.addEventListener('pointermove', (e) => down && (sc.scrollLeft = down.left - (e.clientX - down.x)));
+    window.addEventListener('pointermove', (e) => {
+      if (!down) return;
+      sc.scrollLeft = down.left - (e.clientX - down.x);
+      // A drag is not a click: the viewer stays shut (see Lightbox).
+      if (Math.abs(e.clientX - down.x) > 5) sc.dataset.moved = '1';
+    });
     window.addEventListener('pointerup', () => {
       down = null;
       sc.classList.remove('dragging');
@@ -477,37 +475,81 @@ const ratio = (m: Visual) => (m.type === 'image' ? `${m.image.width} / ${m.image
     flex-direction: column;
     gap: 28px;
   }
-  .pair {
+  /* ---- Row presets (src/lib/gallery.ts). Each row crops to one shape, so edges line up. */
+  .row {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
-    align-items: start;
+  }
+  .row.pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    --ar: 4 / 5;
+  }
+  .row.trio {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    --ar: 1 / 1;
+  }
+  .row.grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    --ar: 1 / 1;
+  }
+  .row.grid figcaption {
+    display: none;
+  }
+  /* Feature: one large photo, the next two stacked beside it; its height follows theirs. */
+  .row.feature {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    --ar: 3 / 2;
+  }
+  .row.feature.right {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  }
+  .row.feature .big {
+    grid-row: span 2;
+  }
+  .row.feature.right .big {
+    grid-column: 2;
+  }
+  .row.feature .big .frame {
+    flex: 1 1 0;
+    min-height: 0;
+    aspect-ratio: auto;
   }
   .m {
     display: flex;
     flex-direction: column;
     gap: 6px;
+    min-width: 0;
   }
   .frame {
     position: relative;
+    display: block;
+    width: 100%;
     overflow: hidden;
     background: var(--ph);
+    aspect-ratio: var(--ar);
+  }
+  button.frame {
+    padding: 0;
+    border: 0;
+    font: inherit;
+    color: inherit;
+    cursor: zoom-in;
+  }
+  button.frame:focus-visible {
+    outline: 2px solid var(--fg);
+    outline-offset: 2px;
+  }
+  /* Full width with no crop chosen follows Design > Image shape; natural never runs past the screen. */
+  :global(:root[data-media='natural']) .full.auto-shape .frame {
     aspect-ratio: var(--ar-nat);
   }
-  /* Crop mode: lead image 3:2, paired portraits 4:5, as in the 03 design. */
-  :global(:root[data-media='crop']) .m.lead .frame,
-  :global(:root[data-media='crop']) .m.large .frame {
-    aspect-ratio: 3 / 2;
-  }
-  /* Natural mode: tall images never run taller than the screen. */
-  :global(:root[data-media='natural']) .m:not(.half) .frame {
+  .full.natural .frame,
+  :global(:root[data-media='natural']) .full.auto-shape .frame {
     max-height: calc(100dvh - var(--hdr, 0px) - 32px);
   }
-  :global(:root[data-media='natural']) .m:not(.half) .frame :global(img) {
+  .full.natural .frame :global(img),
+  :global(:root[data-media='natural']) .full.auto-shape .frame :global(img) {
     object-fit: contain;
-  }
-  :global(:root[data-media='crop']) .m.half .frame {
-    aspect-ratio: 4 / 5;
   }
   .frame :global(img) {
     width: 100%;
@@ -625,6 +667,31 @@ const ratio = (m: Visual) => (m.type === 'image' ? `${m.image.width} / ${m.image
     }
     .strip {
       --strip-h: 300px;
+    }
+    /* Phones: a trio becomes one photo then a pair; a feature its large photo then a pair. */
+    .row {
+      gap: 8px;
+    }
+    .row.trio,
+    .row.feature,
+    .row.feature.right {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .row.trio .m:first-child,
+    .row.feature .big {
+      grid-column: 1 / -1;
+      grid-row: auto;
+      --ar: 3 / 2;
+    }
+    .row.feature .big .frame {
+      flex: none;
+      aspect-ratio: var(--ar);
+    }
+    .row.trio .m:not(:first-child) {
+      --ar: 4 / 5;
+    }
+    .row.grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
     }
   }
 </style>

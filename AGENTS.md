@@ -44,9 +44,17 @@ same commit, or the build fails with `InvalidContentEntryFrontmatter`.
 
 ### Galleries, carousels and chapters
 Works, events and commissions all have a `gallery`: a flat list of Image, Video and Text
-items shown top to bottom in the right-hand column of the detail page. Each image/video has
-a `layout` (`auto` | `large` | `half` | `carousel`); consecutive `carousel` items share one
-swipeable strip, and two `half` items sit side by side. A Text item with a `heading` starts
+items shown top to bottom in the right-hand column of the detail page, grouped into **row
+presets** (`src/lib/gallery.ts`). Each image/video has a Size, `layout`: `large` (full width,
+shown as "Full width"), `half` ("Pair", 4:5), `trio` (square), `feature` (large, with the next two
+images stacked beside it; features alternate sides), `grid` (contact sheet), `carousel` (swipeable
+strip, own shapes) or `auto` (the page picks a rhythm). Consecutive items with the same Size share a
+row; a short row drops to the next size down, so there are no holes. Full-width images take a
+`shape` crop (`auto` = 16:9, the first image 3:2, portraits uncropped). The focus point
+(`crop.focus`, set in the visual editor) decides what stays in frame. On phones a trio becomes one
+photo then a pair, and a feature its large photo then a pair. Any photo opens full screen in
+`Lightbox` (zoom, ← →, Esc, click outside to close).
+A Text item with a `heading` starts
 a **chapter**: the text column moves in step with the images as the page scrolls, and if a heading
 in the body has the same words the two line up at that chapter. 2+ chapters get a chapter list. See
 `works/a-moment-of-reflection` for an example. Covers/posters take a `coverCaption` /

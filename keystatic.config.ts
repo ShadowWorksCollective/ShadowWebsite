@@ -32,12 +32,28 @@ const gallery = fields.array(
     layout: fields.select({
       label: 'Size (for Image / Video items)',
       description:
-        'Large = full width. Half = side by side with the next Half item. Carousel = goes into a swipeable strip with the Carousel items next to it. Auto = full width, portraits pair up.',
+        'Items next to each other with the same Size share a row. Full width = one item. Pair = two side by side (4:5). Trio = three in a row (square). Feature = this one large with the next two stacked beside it. Grid = a contact sheet of every Grid item in a row. Carousel = a sideways strip. Auto = the page picks a rhythm. A row that runs short drops to the next size down.',
       options: [
         { label: 'Auto', value: 'auto' },
-        { label: 'Large', value: 'large' },
-        { label: 'Half width', value: 'half' },
+        { label: 'Full width', value: 'large' },
+        { label: 'Pair', value: 'half' },
+        { label: 'Trio', value: 'trio' },
+        { label: 'Feature + 2 stacked', value: 'feature' },
+        { label: 'Grid (contact sheet)', value: 'grid' },
         { label: 'Carousel', value: 'carousel' },
+      ],
+      defaultValue: 'auto',
+    }),
+    shape: fields.select({
+      label: 'Crop (for Full width images)',
+      description: 'Auto = 16:9 (the first image 3:2, portraits keep their shape). Drag the focus point in the visual editor to choose what stays in frame.',
+      options: [
+        { label: 'Auto', value: 'auto' },
+        { label: 'Wide 16:9', value: 'wide' },
+        { label: 'Cinema 21:9', value: 'cinema' },
+        { label: 'Photo 3:2', value: 'classic' },
+        { label: 'Tall 4:5', value: 'tall' },
+        { label: 'Uncropped', value: 'natural' },
       ],
       defaultValue: 'auto',
     }),
@@ -73,8 +89,10 @@ const gallery = fields.array(
     itemLabel: (p) => {
       const t = p.fields.type.value;
       if (t === 'text') return `Text — ${p.fields.heading.value || p.fields.text.value.slice(0, 40) || '…'}`;
-      const size = p.fields.layout.value === 'auto' ? '' : ` (${p.fields.layout.value})`;
-      return `${t}${size}${p.fields.caption.value ? ` — ${p.fields.caption.value}` : ''}`;
+      const names: Record<string, string> = { large: 'full', half: 'pair', feature: 'feature' };
+      const l = p.fields.layout.value;
+      const size = l === 'auto' ? '' : ` · ${names[l] ?? l}`;
+      return `${t}${size}${p.fields.src?.value?.filename ? ` — ${p.fields.src.value.filename}` : ''}${p.fields.caption.value ? ` — ${p.fields.caption.value}` : ''}`;
     },
   }
 );

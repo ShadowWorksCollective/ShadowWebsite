@@ -36,11 +36,13 @@ export function entryAsset(entry: AnyEntry, filename: string): ImageMetadata {
   return resolveImage(`${rooted}/${filename}`);
 }
 
-type Layout = 'auto' | 'large' | 'half' | 'carousel';
+export type Layout = 'auto' | 'large' | 'half' | 'trio' | 'feature' | 'grid' | 'carousel';
+export type Shape = 'auto' | 'wide' | 'cinema' | 'classic' | 'tall' | 'natural';
 
 type GalleryItem = {
   type: 'image' | 'video' | 'text';
   layout?: Layout;
+  shape?: Shape;
   src?: string;
   alt?: string;
   provider?: 'youtube' | 'vimeo';
@@ -51,7 +53,7 @@ type GalleryItem = {
 };
 
 export type Media =
-  | { type: 'image'; layout: Layout; image: ImageMetadata; alt: string; caption?: string }
+  | { type: 'image'; layout: Layout; shape?: Shape; image: ImageMetadata; alt: string; caption?: string }
   | { type: 'video'; layout: Layout; provider: 'youtube' | 'vimeo'; videoId: string; caption?: string }
   | { type: 'text'; heading?: string; text?: string };
 
@@ -73,7 +75,7 @@ export function entryMedia(
   for (const g of gallery) {
     const layout = g.layout ?? 'auto';
     if (g.type === 'image' && g.src)
-      out.push({ type: 'image', layout, image: entryAsset(entry, g.src), alt: g.alt ?? '', caption: g.caption });
+      out.push({ type: 'image', layout, shape: g.shape, image: entryAsset(entry, g.src), alt: g.alt ?? '', caption: g.caption });
     else if (g.type === 'video' && g.provider && g.videoId)
       out.push({ type: 'video', layout, provider: g.provider, videoId: g.videoId, caption: g.caption });
     else if (g.type === 'text' && (g.heading || g.text))
