@@ -77,9 +77,9 @@ const gallery = fields.array(
       label: 'Video link (for YouTube / Vimeo)',
       description: 'Paste the video\'s link (an id on its own works too).',
     }),
-    file: fields.file({
-      label: 'Video file (for "Video file on this site")',
-      description: 'mp4 is safest. At most 25 MB (Cloudflare\'s limit per file); longer films go on YouTube or Vimeo.',
+    file: fields.text({
+      label: 'Video file name (for "Video file on this site")',
+      description: 'Put the video (mp4 is safest, at most 25 MB) in this page\'s folder next to its photos, then type its file name here, e.g. loop.mp4. Longer films go on YouTube or Vimeo.',
     }),
     loop: fields.checkbox({
       label: 'Play silently on a loop (video files)',
@@ -102,7 +102,7 @@ const gallery = fields.array(
       const names: Record<string, string> = { large: 'full', half: 'pair', feature: 'feature' };
       const l = p.fields.layout.value;
       const size = l === 'auto' ? '' : ` · ${names[l] ?? l}`;
-      return `${t}${size}${(p.fields.src?.value ?? p.fields.file?.value)?.filename ? ` — ${(p.fields.src?.value ?? p.fields.file?.value)!.filename}` : ''}${p.fields.caption.value ? ` — ${p.fields.caption.value}` : ''}`;
+      return `${t}${size}${(p.fields.src?.value?.filename || p.fields.file?.value) ? ` — ${p.fields.src?.value?.filename || p.fields.file?.value}` : ''}${p.fields.caption.value ? ` — ${p.fields.caption.value}` : ''}`;
     },
   }
 );
