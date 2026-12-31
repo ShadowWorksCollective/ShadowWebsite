@@ -32,8 +32,11 @@ const galleryItem = z.object({
   src: opt(z.string()), // co-located filename, e.g. "gallery-1.jpg"
   crop: z.any().optional(), // crop set by the visual editor
   alt: opt(z.string()),
-  provider: opt(z.enum(['youtube', 'vimeo'])),
+  // Video: a YouTube/Vimeo link (or id) in videoId, or provider "file" and a co-located video file.
+  provider: opt(z.enum(['youtube', 'vimeo', 'file'])),
   videoId: opt(z.string()),
+  file: opt(z.string()), // co-located video filename, e.g. "loop.mp4" (25 MB at most)
+  loop: z.boolean().default(false), // video file: plays silently on a loop, no controls
   caption: opt(z.string()),
   heading: opt(z.string()),
   text: opt(z.string()),
@@ -177,4 +180,30 @@ const about = defineCollection({
   }),
 });
 
-export const collections = { works, events, commissions, settings, design, about };
+// The site-wide gallery page (/gallery and one page per tab) — a Keystatic singleton, YAML only.
+// Each item points at a photo/video file already on the site ("works/iris/cover.jpg") or a
+// YouTube/Vimeo link. See getGallery in src/lib/queries.ts.
+const gallery = defineCollection({
+  loader: glob({ pattern: 'index.yaml', base: './src/content/gallery' }),
+  schema: z.object({
+    title: z.string().default('Gallery'),
+    intro: opt(z.string()),
+    tabs: z.array(z.object({ name: z.string(), intro: opt(z.string()) })).default([]),
+    items: z
+      .array(
+        z.object({
+          media: opt(z.string()), // path under src/content, e.g. "works/iris/cover.jpg"
+          video: opt(z.string()), // YouTube / Vimeo link, when no file is picked
+          page: opt(z.string()), // "works/iris": where the caption links (default: the file's page)
+          tabs: opt(z.string()), // comma-separated tab names
+          caption: opt(z.string()),
+          layout: z.enum(['auto', 'large', 'half', 'trio', 'feature', 'grid', 'carousel']).default('auto'),
+          shape: z.enum(['auto', 'wide', 'cinema', 'classic', 'tall', 'natural']).default('auto'),
+          loop: z.boolean().default(true),
+        }),
+      )
+      .default([]),
+  }),
+});
+
+export const collections = { works, events, commissions, settings, design, about, gallery };

@@ -1,0 +1,56 @@
+title: Gallery
+intro: A quick look across our work. Click a photo to see it large, or its caption to open the project.
+tabs:
+  - name: Event Lighting
+  - name: Interactive
+items:
+  - media: works/helical/cover.jpg
+    tabs: Event Lighting
+    layout: large
+  - media: works/iris/iris-bubbles-2.jpg
+    tabs: Interactive
+    layout: feature
+  - media: works/iris/dscf1607-2.jpg
+    tabs: Interactive
+  - media: works/iris/iris-sitting.jpg
+    tabs: Interactive
+  - media: works/helical/gallery-1.jpg
+    tabs: Event Lighting
+    layout: trio
+  - media: works/helical/gallery-2.jpg
+    tabs: Event Lighting
+    layout: trio
+  - media: works/helical/gallery-3.jpg
+    tabs: Event Lighting
+    layout: trio
+  - media: works/a-moment-of-reflection/cover.jpg
+    layout: large
+  - media: commissions/airspace-led-logo/cover.jpg
+    tabs: Event Lighting
+    layout: half
+  - media: works/a-moment-of-reflection/gallery-2.jpg
+    layout: half
+  - media: works/iris/bokeh-flower-purple-cyan.jpg
+    tabs: Interactive
+    layout: grid
+  - media: works/iris/dscf1532-2.jpg
+    tabs: Interactive
+    layout: grid
+  - media: works/iris/bokeh-purple-twist.jpg
+    tabs: Interactive
+    layout: grid
+  - media: works/iris/dscf1647-2.jpg
+    tabs: Interactive
+    layout: grid
+  - media: events/redshift-fish-factory-2024/poster.jpg
+    tabs: Event Lighting
+    layout: carousel
+  - media: events/end-of-the-line-boomtown-2024/poster.jpg
+    tabs: Event Lighting
+    layout: carousel
+  - media: events/an-anti-hectical-helical-noisily-2024/poster.jpg
+    tabs: Event Lighting
+    layout: carousel
+  - media: events/in-motion-skream-the-island-2024/poster.jpg
+    tabs: Event Lighting
+    layout: carousel

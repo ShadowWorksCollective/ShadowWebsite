@@ -1,7 +1,7 @@
 import { getCollection, type CollectionEntry } from 'astro:content';
 import type { ImageMetadata } from 'astro';
-import { eventEnd, formatEventDate } from './format';
-import { entryAsset, entryMedia } from './images';
+import { chapterId, eventEnd, formatEventDate } from './format';
+import { entryAsset, entryMedia, parseVideoLink, resolveImage, resolveVideo, type Media } from './images';
 
 /**
  * The data layer. ALL filtering/sorting lives here so the presentation
@@ -91,6 +91,81 @@ export async function getDesign() {
 export async function getAbout() {
   const all = await getCollection('about');
   return all[0] ?? null;
+}
+
+// ---- The site-wide gallery page -------------------------------------------
+
+export interface GalleryTab {
+  name: string;
+  /** '' for All; else the tab's URL part, e.g. "event-lighting" (/gallery/event-lighting). */
+  slug: string;
+  intro?: string;
+  media: Media[];
+}
+
+/** "Event Lighting" → "event-lighting". */
+export const tabSlug = (name: string) => chapterId(name).slice(3);
+const VIDEO_FILE = /\.(mp4|webm|mov|m4v)$/i;
+
+/**
+ * The gallery page's items, resolved, and its tabs: All first, then the tabs in their set order,
+ * each holding the items tagged with its name. An item from a draft page is left out of the
+ * live site; a file that has gone missing is skipped with a warning rather than failing the build.
+ */
+export async function getGallery(): Promise<{ title: string; intro?: string; tabs: GalleryTab[] } | null> {
+  const entry = (await getCollection('gallery'))[0];
+  if (!entry) return null;
+  const { title, intro, tabs, items } = entry.data;
+
+  // Every page an item can come from: its title, link, draft state and its photos' alt text.
+  const pages = new Map<string, { title: string; href: string; draft: boolean }>();
+  const alts = new Map<string, string>();
+  const addPage = (kind: 'works' | 'events' | 'commissions', e: Work | Event | Commission) => {
+    const key = `${kind}/${e.id}`;
+    pages.set(key, { title: e.data.title, href: `/${key}`, draft: !published(e) });
+    const d = e.data as { cover?: string; coverAlt?: string; poster?: string; posterAlt?: string; gallery: { src?: string; alt?: string }[] };
+    if (d.cover && d.coverAlt) alts.set(`${key}/${d.cover}`, d.coverAlt);
+    if (d.poster && d.posterAlt) alts.set(`${key}/${d.poster}`, d.posterAlt);
+    for (const g of d.gallery) if (g.src && g.alt) alts.set(`${key}/${g.src}`, g.alt);
+  };
+  (await getCollection('works')).forEach((e) => addPage('works', e));
+  (await getCollection('events')).forEach((e) => addPage('events', e));
+  (await getCollection('commissions')).forEach((e) => addPage('commissions', e));
+
+  const all: { media: Media; tags: string[] }[] = [];
+  for (const it of items) {
+    // "works/iris/photo.jpg" belongs to the page "works/iris".
+    const own = it.media?.split('/').slice(0, 2).join('/');
+    const page = pages.get(it.page || own || '') ?? (it.media?.startsWith('about/') ? { title: 'About', href: '/about', draft: false } : undefined);
+    if (page?.draft) continue;
+    const common = { layout: it.layout, shape: it.shape, caption: it.caption || page?.title, href: page?.href };
+    let media: Media | undefined;
+    try {
+      if (it.media && VIDEO_FILE.test(it.media))
+        media = { ...common, type: 'video', provider: 'file', src: resolveVideo(`/src/content/${it.media}`), loop: it.loop };
+      else if (it.media)
+        media = { ...common, type: 'image', image: resolveImage(`/src/content/${it.media}`), alt: alts.get(it.media) ?? page?.title ?? '' };
+      else if (it.video) {
+        const v = parseVideoLink(it.video);
+        if (v) media = { ...common, type: 'video', ...v };
+      }
+    } catch {
+      console.warn(`[gallery] Skipping "${it.media}": the file is no longer on the site.`);
+    }
+    if (media) all.push({ media, tags: (it.tabs ?? '').split(',').map(tabSlug).filter(Boolean) });
+  }
+
+  return {
+    title,
+    intro,
+    tabs: [
+      { name: 'All', slug: '', media: all.map((x) => x.media) },
+      ...tabs.map((t) => {
+        const slug = tabSlug(t.name);
+        return { name: t.name, slug, intro: t.intro, media: all.filter((x) => x.tags.includes(slug)).map((x) => x.media) };
+      }),
+    ],
+  };
 }
 
 // ---- The index (works + events + commissions as one archive) --------------

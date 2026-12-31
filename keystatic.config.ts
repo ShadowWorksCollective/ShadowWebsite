@@ -24,7 +24,7 @@ const gallery = fields.array(
       label: 'Type',
       options: [
         { label: 'Image', value: 'image' },
-        { label: 'Video embed', value: 'video' },
+        { label: 'Video', value: 'video' },
         { label: 'Text / chapter heading', value: 'text' },
       ],
       defaultValue: 'image',
@@ -65,16 +65,25 @@ const gallery = fields.array(
     crop: fields.ignored(), // crop set by the visual editor; kept as-is on save
     alt: fields.text({ label: 'Alt text (for Image items)' }),
     provider: fields.select({
-      label: 'Provider (for Video items)',
+      label: 'Video source (for Video items)',
       options: [
         { label: 'YouTube', value: 'youtube' },
         { label: 'Vimeo', value: 'vimeo' },
+        { label: 'Video file on this site', value: 'file' },
       ],
       defaultValue: 'youtube',
     }),
     videoId: fields.text({
-      label: 'Video ID (for Video items)',
-      description: 'e.g. the part after watch?v= (YouTube) or vimeo.com/ (Vimeo).',
+      label: 'Video link (for YouTube / Vimeo)',
+      description: 'Paste the video\'s link (an id on its own works too).',
+    }),
+    file: fields.file({
+      label: 'Video file (for "Video file on this site")',
+      description: 'mp4 is safest. At most 25 MB (Cloudflare\'s limit per file); longer films go on YouTube or Vimeo.',
+    }),
+    loop: fields.checkbox({
+      label: 'Play silently on a loop (video files)',
+      description: 'Like a moving photo: starts by itself, no sound, no controls. Off = a normal player with sound and controls.',
     }),
     caption: fields.text({ label: 'Caption (optional, for Image / Video items)' }),
     heading: fields.text({
@@ -93,10 +102,119 @@ const gallery = fields.array(
       const names: Record<string, string> = { large: 'full', half: 'pair', feature: 'feature' };
       const l = p.fields.layout.value;
       const size = l === 'auto' ? '' : ` · ${names[l] ?? l}`;
-      return `${t}${size}${p.fields.src?.value?.filename ? ` — ${p.fields.src.value.filename}` : ''}${p.fields.caption.value ? ` — ${p.fields.caption.value}` : ''}`;
+      return `${t}${size}${(p.fields.src?.value ?? p.fields.file?.value)?.filename ? ` — ${(p.fields.src?.value ?? p.fields.file?.value)!.filename}` : ''}${p.fields.caption.value ? ` — ${p.fields.caption.value}` : ''}`;
     },
   }
 );
+
+// ---- The site-wide gallery page (/gallery) ----
+// Its items pick from every photo and video file already on the site. Vite lists the files when the
+// admin loads, so a photo added to any page shows up here after a reload. (Outside Vite there is no
+// list, and the pickers are empty.)
+const listFiles = (): string[] => {
+  try {
+    return Object.keys(
+      import.meta.glob('/src/content/{works,events,commissions,about}/**/*.{jpg,jpeg,png,webp,avif,gif,mp4,webm,mov,m4v,JPG,PNG,MP4,MOV}', { query: '?url' }),
+    ).map((k) => k.replace('/src/content/', ''));
+  } catch {
+    return [];
+  }
+};
+const listPages = (): string[] => {
+  try {
+    return Object.keys(import.meta.glob('/src/content/{works,events,commissions}/*/index.mdoc', { query: '?url' })).map((k) =>
+      k.replace('/src/content/', '').replace('/index.mdoc', ''),
+    );
+  } catch {
+    return [];
+  }
+};
+const pretty = (path: string) => path.replace(/^(\w+)\//, (_, kind) => `${kind[0].toUpperCase()}${kind.slice(1)} · `).replaceAll('/', ' · ');
+
+const galleryPage = singleton({
+  label: 'Gallery page',
+  path: 'src/content/gallery/index',
+  format: { data: 'yaml' },
+  schema: {
+    title: fields.text({ label: 'Page title', defaultValue: 'Gallery' }),
+    intro: fields.text({ label: 'Intro (optional)', multiline: true }),
+    tabs: fields.array(
+      fields.object({
+        name: fields.text({ label: 'Tab name', validation: { length: { min: 1 } } }),
+        intro: fields.text({ label: 'Intro for this tab (optional)', multiline: true }),
+      }),
+      {
+        label: 'Tabs',
+        description: 'Shown after "All", in this order. Each tab is its own page, e.g. /gallery/event-lighting. Put items in a tab with their Tabs field.',
+        itemLabel: (p) => p.fields.name.value || 'Tab',
+      },
+    ),
+    items: fields.array(
+      fields.object({
+        media: fields.select({
+          label: 'Photo or video file',
+          description: 'Any photo or video file already on a work, event or commission page (Kind · page · file).',
+          options: [{ label: '— none: use the video link below —', value: '' }, ...listFiles().map((f) => ({ label: pretty(f), value: f }))],
+          defaultValue: '',
+        }),
+        video: fields.text({
+          label: 'Or a YouTube / Vimeo link',
+          description: 'Used when no file is picked above.',
+        }),
+        page: fields.select({
+          label: 'Links to',
+          description: 'The page the caption opens. Default: the page the file belongs to.',
+          options: [{ label: 'The file\'s own page', value: '' }, ...listPages().map((f) => ({ label: pretty(f), value: f }))],
+          defaultValue: '',
+        }),
+        tabs: fields.text({
+          label: 'Tabs',
+          description: 'Which tabs it shows in, separated by commas, e.g. "Event Lighting, Interactive". Every item is in All.',
+        }),
+        caption: fields.text({ label: 'Caption (optional)', description: 'Default: the page\'s title.' }),
+        layout: fields.select({
+          label: 'Size',
+          description: 'Same Sizes as the galleries on work pages: items next to each other with the same Size share a row.',
+          options: [
+            { label: 'Auto', value: 'auto' },
+            { label: 'Full width', value: 'large' },
+            { label: 'Pair', value: 'half' },
+            { label: 'Trio', value: 'trio' },
+            { label: 'Feature + 2 stacked', value: 'feature' },
+            { label: 'Grid (contact sheet)', value: 'grid' },
+            { label: 'Carousel', value: 'carousel' },
+          ],
+          defaultValue: 'auto',
+        }),
+        shape: fields.select({
+          label: 'Crop (for Full width)',
+          options: [
+            { label: 'Auto', value: 'auto' },
+            { label: 'Wide 16:9', value: 'wide' },
+            { label: 'Cinema 21:9', value: 'cinema' },
+            { label: 'Photo 3:2', value: 'classic' },
+            { label: 'Tall 4:5', value: 'tall' },
+            { label: 'Uncropped', value: 'natural' },
+          ],
+          defaultValue: 'auto',
+        }),
+        loop: fields.checkbox({
+          label: 'Play silently on a loop (video files)',
+          description: 'Off = a normal player with sound and controls.',
+          defaultValue: true,
+        }),
+      }),
+      {
+        label: 'Items',
+        description: 'Top to bottom, as on the page. Drag to reorder.',
+        itemLabel: (p) =>
+          [p.fields.media.value ? pretty(p.fields.media.value) : p.fields.video.value || 'Empty item', p.fields.tabs.value && `[${p.fields.tabs.value}]`]
+            .filter(Boolean)
+            .join(' '),
+      },
+    ),
+  },
+});
 
 const relevantWorks = fields.array(
   fields.relationship({ label: 'Work', collection: 'works' }),
@@ -113,7 +231,7 @@ export default config({
     brand: { name: 'ShadowWorks' },
     navigation: {
       Content: ['works', 'events', 'commissions'],
-      Pages: ['about'],
+      Pages: ['about', 'gallery'],
       Settings: ['settings', 'design'],
     },
   },
@@ -250,6 +368,7 @@ export default config({
   },
 
   singletons: {
+    gallery: galleryPage,
     settings: singleton({
       label: 'Site settings',
       path: 'src/content/settings/site',

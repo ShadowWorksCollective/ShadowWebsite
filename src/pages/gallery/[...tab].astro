@@ -1,0 +1,69 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import DetailLayout from '../../components/DetailLayout.astro';
+import { getGallery, type GalleryTab } from '../../lib/queries';
+
+/**
+ * The site-wide gallery: /gallery shows every item, /gallery/<tab> one tab (e.g. Event Lighting).
+ * Items and tabs are set in Keystatic > Gallery page. It uses the detail page layout: photos open
+ * full screen, and each caption links to the item's own page.
+ */
+export async function getStaticPaths() {
+  const gallery = await getGallery();
+  if (!gallery) return [];
+  return gallery.tabs.map((tab) => ({ params: { tab: tab.slug || undefined }, props: { gallery, tab } }));
+}
+
+const { gallery, tab } = Astro.props as { gallery: NonNullable<Awaited<ReturnType<typeof getGallery>>>; tab: GalleryTab };
+const href = (t: GalleryTab) => (t.slug ? `/gallery/${t.slug}` : '/gallery');
+const intro = tab.intro ?? gallery.intro;
+const pageTitle = tab.slug ? `${gallery.title}: ${tab.name}` : gallery.title;
+---
+
+<BaseLayout title={pageTitle} description={intro} image={tab.media.find((m) => m.type === 'image')?.image}>
+  <DetailLayout title={gallery.title} meta={[]} media={tab.media}>
+    {intro && <p>{intro}</p>}
+    {
+      gallery.tabs.length > 1 && (
+        <nav class="tabs" aria-label="Gallery tabs">
+          {gallery.tabs.map((t) => (
+            <a href={href(t)} aria-current={t === tab ? 'page' : undefined}>
+              <span>{t.name}</span>
+              <span class="mu">{t.media.length}</span>
+            </a>
+          ))}
+        </nav>
+      )
+    }
+  </DetailLayout>
+</BaseLayout>
+
+<style>
+  /* Borderless tabs, inverted when active, like the index filters. */
+  .tabs {
+    display: flex;
+    flex-direction: column;
+    margin-top: 1.5em;
+    border-top: 1px solid var(--fg);
+  }
+  .tabs a {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 6px;
+    margin: 0 -6px;
+    border-bottom: 1px solid var(--ln);
+    text-decoration: none;
+  }
+  .tabs a:hover,
+  .tabs a:focus-visible,
+  .tabs a[aria-current='page'] {
+    background: var(--fg);
+    color: var(--bg);
+    outline: none;
+  }
+  .tabs a:hover .mu,
+  .tabs a[aria-current='page'] .mu {
+    color: var(--bg);
+  }
+</style>

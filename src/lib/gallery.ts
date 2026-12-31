@@ -10,7 +10,8 @@
  *   carousel A sideways-scrolling strip; every image keeps its own shape.
  *   auto     The page picks: portraits pair up, landscapes rotate full, trio and pair.
  * A row that runs short drops to the next size down (a lone Pair item goes full width),
- * so a gallery never has holes. Videos always sit full width unless in a carousel or grid.
+ * so a gallery never has holes. YouTube/Vimeo videos always sit full width unless in a carousel
+ * or grid; video files on the site take any Size, like photos.
  * Text items sit between rows and start chapters, as before.
  */
 import type { Media } from './images';
@@ -34,6 +35,9 @@ const RATIOS: Record<Exclude<Shape, 'auto' | 'natural'>, string> = {
 };
 
 export const isPortrait = (m: Visual) => m.type === 'image' && m.image.height > m.image.width;
+/** Photos and the site's own video files: both crop to a row's shape. Embeds don't. */
+export const isPicture = (m: Media | undefined): m is Visual =>
+  m?.type === 'image' || (m?.type === 'video' && m.provider === 'file');
 const natural = (m: Visual) => (m.type === 'image' ? `${m.image.width} / ${m.image.height}` : '16 / 9');
 
 /**
@@ -41,8 +45,9 @@ const natural = (m: Visual) => (m.type === 'image' ? `${m.image.width} / ${m.ima
  * rest and the photo's own shape for a portrait (never cut a portrait into a letterbox).
  */
 export function fullShape(m: Visual, lead: boolean): { ar: string; natural: boolean; auto: boolean } {
-  const shape: Shape = (m.type === 'image' && m.shape) || 'auto';
-  if (m.type === 'video') return { ar: '16 / 9', natural: false, auto: false };
+  const shape: Shape = m.shape || 'auto';
+  if (m.type === 'video')
+    return { ar: m.provider === 'file' && shape !== 'auto' && shape !== 'natural' ? RATIOS[shape] : '16 / 9', natural: false, auto: false };
   if (shape === 'natural') return { ar: natural(m), natural: true, auto: false };
   if (shape !== 'auto') return { ar: RATIOS[shape], natural: false, auto: false };
   if (isPortrait(m)) return { ar: natural(m), natural: true, auto: true };
@@ -56,7 +61,6 @@ export function buildRows(media: Media[]): { rows: Row[]; total: number } {
   let rhythm = 0; // where the auto rhythm is up to; carries on across text items
   const RHYTHM = ['full', 'trio', 'pair'] as const;
 
-  const isImage = (m: Media | undefined): m is Visual & { type: 'image' } => m?.type === 'image';
   const full = (cell: Cell) => rows.push({ kind: 'full', lead: cell.n === 1, cell });
   // A short row drops to the next size down.
   const fit = (cells: Cell[], want: 3 | 2) => {
@@ -82,11 +86,11 @@ export function buildRows(media: Media[]): { rows: Row[]; total: number } {
       return cells;
     };
     const same = (x: Media) => x.type !== 'text' && x.layout === m.layout;
-    const sameImage = (x: Media) => isImage(x) && x.layout === m.layout;
+    const sameImage = (x: Media) => isPicture(x) && x.layout === m.layout;
 
     if (m.layout === 'carousel' || m.layout === 'grid') {
       rows.push({ kind: m.layout === 'grid' ? 'grid' : 'strip', cells: take(Infinity, same) });
-    } else if (m.type === 'video' || m.layout === 'large' || (n === 0 && m.layout === 'auto')) {
+    } else if (!isPicture(m) || m.layout === 'large' || (n === 0 && m.layout === 'auto')) {
       full({ m, n: ++n });
       i++;
     } else if (m.layout === 'half') {
@@ -97,7 +101,7 @@ export function buildRows(media: Media[]): { rows: Row[]; total: number } {
       const cells: Cell[] = [{ m, n: ++n }];
       i++;
       // The next two images, whatever their own Size, stack beside it.
-      for (let x = media[i]; cells.length < 3 && isImage(x) && !['carousel', 'grid', 'feature'].includes(x.layout); x = media[i])
+      for (let x = media[i]; cells.length < 3 && isPicture(x) && !['carousel', 'grid', 'feature'].includes(x.layout); x = media[i])
         cells.push({ m: x, n: ++n }), i++;
       if (cells.length === 3) {
         rows.push({ kind: 'feature', side: featureSide, cells });
