@@ -73,7 +73,7 @@ work page borrowing photos from the events that show it (events whose `relevantW
 work). Its caption (default: that page's title) links to that page; the photo still opens full
 screen. Its focus point is the one set on its own page. A missing page or file is skipped with a
 build warning; a draft page's photos are left out of the live site. Data: `sharedMedia()` in
-`src/lib/queries.ts`, passed to `entryMedia`. Example: the last photo on `works/iris`.
+`src/lib/queries.ts`, passed to `entryMedia`.
 
 ### Videos
 Gallery Video items take a YouTube/Vimeo **link** (pasted whole; a bare id works too) or, with
