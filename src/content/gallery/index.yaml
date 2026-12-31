@@ -6,52 +6,61 @@ tabs:
 items:
   - media: works/iris/iris-bubbles-2.jpg
     tabs: Interactive, Installation
-    layout: large
-  - media: works/iris/dscf1607-2.jpg
-    tabs: Interactive, Installation
-    layout: feature
-  - media: works/helical/cover.jpg
-    tabs: Installation
-    layout: feature
-  - media: works/iris/iris-sitting.jpg
-    tabs: Interactive, Installation
-    layout: feature
-  - media: events/in-motion-bakey-and-fixate-the-island-2024/poster.jpg
-    tabs: Event Lighting
     layout: half
+    shape: classic
   - media: events/seasoning-festival-studio-18-2025/poster.jpg
     tabs: Event Lighting
     layout: half
+    shape: classic
+  - media: works/helical/cover.jpg
+    tabs: Installation
+    layout: trio
+    shape: vertical
+  - media: events/in-motion-bakey-and-fixate-the-island-2024/poster.jpg
+    tabs: Event Lighting
+    layout: trio
+    shape: tall
+  - media: works/iris/dscf1607-2.jpg
+    tabs: Interactive, Installation
+    layout: trio
+    shape: vertical
   - media: works/a-moment-of-reflection/cover.jpg
+    layout: trio
+    tabs: Installation
+    shape: vertical
+  - media: works/iris/iris-sitting.jpg
+    tabs: Interactive, Installation
+    layout: trio
+    shape: tall
+  - media: events/an-anti-hectical-helical-noisily-2024/poster.jpg
+    tabs: Installation
+    layout: trio
+    shape: tall
+  - media: works/a-moment-of-reflection/gallery-6.jpg
     layout: feature
     tabs: Installation
-  - media: events/redshift-fish-factory-2024/poster.jpg
-    tabs: Event Lighting
-    layout: feature
   - media: events/end-of-the-line-boomtown-2024/poster.jpg
     tabs: Event Lighting
     layout: feature
-  - media: works/helical/gallery-1.jpg
-    tabs: Installation
-    layout: trio
-  - media: works/a-moment-of-reflection/gallery-6.jpg
-    layout: trio
-    tabs: Installation
-  - media: works/a-moment-of-reflection/gallery-2.jpg
-    layout: trio
-    tabs: Installation
+    shape: auto
   - media: works/iris/bokeh-flower-purple-cyan.jpg
     tabs: Interactive, Installation
+    layout: feature
+    shape: auto
+  - media: works/helical/gallery-1.jpg
+    tabs: Installation
     layout: grid
+    shape: auto
   - media: works/iris/dscf1532-2.jpg
     tabs: Interactive, Installation
     layout: grid
+  - media: works/a-moment-of-reflection/gallery-2.jpg
+    layout: grid
+    tabs: Installation
   - media: works/iris/bokeh-purple-twist.jpg
     tabs: Interactive, Installation
     layout: grid
-  - media: works/iris/dscf1647-2.jpg
-    tabs: Interactive, Installation
-    layout: grid
-  - media: events/an-anti-hectical-helical-noisily-2024/poster.jpg
-    tabs: Installation
-    layout: carousel
+  - media: events/redshift-fish-factory-2024/poster.jpg
+    tabs: Event Lighting
+    layout: large
+    shape: auto
