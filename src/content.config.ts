@@ -43,6 +43,9 @@ const galleryItem = z.object({
   provider: opt(z.enum(['youtube', 'vimeo', 'file'])),
   videoId: opt(z.string()),
   file: opt(z.string()), // co-located video filename, e.g. "loop.mp4" (25 MB at most)
+  // Or a photo/video file from another page, e.g. a linked event's photo on a work page:
+  // "events/iris-origin-festival-2026/crew.jpg". Its caption links to that page.
+  media: opt(z.string()),
   loop: z.boolean().default(false), // video file: plays silently on a loop, no controls
   caption: opt(z.string()),
   heading: opt(z.string()),

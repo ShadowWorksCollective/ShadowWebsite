@@ -3,7 +3,7 @@ import { getEntries, render } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import DetailLayout from '../../components/DetailLayout.astro';
 import { entryAsset, entryMedia } from '../../lib/images';
-import { getAllCommissions } from '../../lib/queries';
+import { getAllCommissions, sharedMedia } from '../../lib/queries';
 import { commissionLd } from '../../lib/schema';
 
 export async function getStaticPaths() {
@@ -42,13 +42,14 @@ const jsonLd = [
 ];
 const link = (c?: typeof commission) =>
   c ? { href: `/commissions/${c.id}`, title: c.data.title } : undefined;
+const shared = await sharedMedia(); // lets gallery items show photos from other pages
 ---
 
 <BaseLayout title={data.title} description={data.shortDescription} image={cover} article jsonLd={jsonLd}>
   <DetailLayout
     title={data.title}
     meta={meta}
-    media={entryMedia(commission, { src: data.cover, alt: data.coverAlt, caption: data.coverCaption }, data.gallery)}
+    media={entryMedia(commission, { src: data.cover, alt: data.coverAlt, caption: data.coverCaption }, data.gallery, shared)}
     related={related}
     prev={link(prev)}
     next={link(next)}

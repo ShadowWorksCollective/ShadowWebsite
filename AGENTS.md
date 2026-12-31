@@ -66,6 +66,15 @@ in the body has the same words the two line up at that chapter. 2+ chapters get 
 `works/a-moment-of-reflection` for an example. Covers/posters take a `coverCaption` /
 `posterCaption`.
 
+A gallery item can also show a photo or video file from **another page** without uploading it
+again: set `media` to its path under `src/content` (e.g.
+`events/iris-origin-festival-2026/crew-w-iris-origin.jpg`) and leave `src` empty. Meant for a
+work page borrowing photos from the events that show it (events whose `relevantWorks` list the
+work). Its caption (default: that page's title) links to that page; the photo still opens full
+screen. Its focus point is the one set on its own page. A missing page or file is skipped with a
+build warning; a draft page's photos are left out of the live site. Data: `sharedMedia()` in
+`src/lib/queries.ts`, passed to `entryMedia`. Example: the last photo on `works/iris`.
+
 ### Videos
 Gallery Video items take a YouTube/Vimeo **link** (pasted whole; a bare id works too) or, with
 Video source = "Video file on this site", a video **file** stored next to the entry (`file`). The

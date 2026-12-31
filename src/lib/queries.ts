@@ -93,6 +93,36 @@ export async function getAbout() {
   return all[0] ?? null;
 }
 
+// ---- Photos shared between pages -------------------------------------------
+
+export interface MediaSource {
+  pages: Map<string, { title: string; href: string; draft: boolean }>;
+  /** "works/iris/cover.jpg" → the alt text that photo has on its own page. */
+  alts: Map<string, string>;
+}
+
+/**
+ * Every page a photo can be borrowed from ("events/iris-origin-festival-2026"): its title, link,
+ * draft state, and its photos' alt text. Used by the Gallery page and by gallery items that show
+ * a photo from another page (`media`, e.g. a linked event's photo on a work page).
+ */
+export async function sharedMedia(): Promise<MediaSource> {
+  const pages: MediaSource['pages'] = new Map();
+  const alts = new Map<string, string>();
+  const addPage = (kind: 'works' | 'events' | 'commissions', e: Work | Event | Commission) => {
+    const key = `${kind}/${e.id}`;
+    pages.set(key, { title: e.data.title, href: `/${key}`, draft: !published(e) });
+    const d = e.data as { cover?: string; coverAlt?: string; poster?: string; posterAlt?: string; gallery: { src?: string; alt?: string }[] };
+    if (d.cover && d.coverAlt) alts.set(`${key}/${d.cover}`, d.coverAlt);
+    if (d.poster && d.posterAlt) alts.set(`${key}/${d.poster}`, d.posterAlt);
+    for (const g of d.gallery) if (g.src && g.alt) alts.set(`${key}/${g.src}`, g.alt);
+  };
+  (await getCollection('works')).forEach((e) => addPage('works', e));
+  (await getCollection('events')).forEach((e) => addPage('events', e));
+  (await getCollection('commissions')).forEach((e) => addPage('commissions', e));
+  return { pages, alts };
+}
+
 // ---- The site-wide gallery page -------------------------------------------
 
 export interface GalleryTab {
@@ -117,20 +147,7 @@ export async function getGallery(): Promise<{ title: string; intro?: string; tab
   if (!entry) return null;
   const { title, intro, tabs, items } = entry.data;
 
-  // Every page an item can come from: its title, link, draft state and its photos' alt text.
-  const pages = new Map<string, { title: string; href: string; draft: boolean }>();
-  const alts = new Map<string, string>();
-  const addPage = (kind: 'works' | 'events' | 'commissions', e: Work | Event | Commission) => {
-    const key = `${kind}/${e.id}`;
-    pages.set(key, { title: e.data.title, href: `/${key}`, draft: !published(e) });
-    const d = e.data as { cover?: string; coverAlt?: string; poster?: string; posterAlt?: string; gallery: { src?: string; alt?: string }[] };
-    if (d.cover && d.coverAlt) alts.set(`${key}/${d.cover}`, d.coverAlt);
-    if (d.poster && d.posterAlt) alts.set(`${key}/${d.poster}`, d.posterAlt);
-    for (const g of d.gallery) if (g.src && g.alt) alts.set(`${key}/${g.src}`, g.alt);
-  };
-  (await getCollection('works')).forEach((e) => addPage('works', e));
-  (await getCollection('events')).forEach((e) => addPage('events', e));
-  (await getCollection('commissions')).forEach((e) => addPage('commissions', e));
+  const { pages, alts } = await sharedMedia();
 
   const all: { media: Media; tags: string[] }[] = [];
   for (const it of items) {

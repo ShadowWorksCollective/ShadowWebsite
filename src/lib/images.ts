@@ -106,6 +106,8 @@ type GalleryItem = {
   provider?: 'youtube' | 'vimeo' | 'file';
   videoId?: string;
   file?: string;
+  /** A photo or video file from another page, e.g. "events/iris-origin-festival-2026/crew.jpg". */
+  media?: string;
   loop?: boolean;
   caption?: string;
   heading?: string;
@@ -122,11 +124,47 @@ export type Media =
   | (Common & { type: 'video'; provider: 'file'; src: string; loop: boolean })
   | { type: 'text'; heading?: string; text?: string };
 
-/** An entry's lead image (if any) followed by its gallery, resolved for rendering. */
+/** Pages that gallery items can borrow from: see sharedMedia() in queries.ts. */
+type Sources = {
+  pages: Map<string, { title: string; href: string; draft: boolean }>;
+  alts: Map<string, string>;
+};
+const VIDEO_FILE = /\.(mp4|webm|mov|m4v)$/i;
+
+/**
+ * A gallery item that shows a file from another page (`media`), e.g. a linked event's photo on a
+ * work page. Its caption (default: that page's title) links to that page. Skipped, with a warning,
+ * when the page or file is gone; left out of the live site when that page is a draft.
+ */
+function borrowed(g: GalleryItem, layout: Layout, from: Sources | undefined): Media | undefined {
+  const path = g.media!;
+  if (!from) return undefined; // e.g. the index's mini strips: own photos only
+  const page = from?.pages.get(path.split('/').slice(0, 2).join('/'));
+  if (!page) {
+    console.warn(`[gallery] Skipping "${path}": its page is no longer on the site.`);
+    return undefined;
+  }
+  if (page.draft) return undefined;
+  const common = { layout, shape: g.shape, side: g.side, caption: g.caption || page.title, href: page.href };
+  try {
+    if (VIDEO_FILE.test(path))
+      return { ...common, type: 'video', provider: 'file', src: resolveVideo(`/src/content/${path}`), loop: !!g.loop };
+    return { ...common, type: 'image', image: resolveImage(`/src/content/${path}`), alt: g.alt || from.alts.get(path) || page.title };
+  } catch {
+    console.warn(`[gallery] Skipping "${path}": the file is no longer on the site.`);
+    return undefined;
+  }
+}
+
+/**
+ * An entry's lead image (if any) followed by its gallery, resolved for rendering. `from` lets
+ * gallery items show photos from other pages (see sharedMedia() in queries.ts).
+ */
 export function entryMedia(
   entry: AnyEntry,
   lead?: { src?: string; alt?: string; caption?: string },
   gallery: GalleryItem[] = [],
+  from?: Sources,
 ): Media[] {
   const out: Media[] = [];
   if (lead?.src)
@@ -139,7 +177,10 @@ export function entryMedia(
     });
   for (const g of gallery) {
     const layout = g.layout ?? 'auto';
-    if (g.type === 'image' && g.src)
+    if (g.type !== 'text' && g.media) {
+      const m = borrowed(g, layout, from);
+      if (m) out.push(m);
+    } else if (g.type === 'image' && g.src)
       out.push({ type: 'image', layout, shape: g.shape, side: g.side, image: entryAsset(entry, g.src), alt: g.alt ?? '', caption: g.caption });
     else if (g.type === 'video' && g.provider === 'file' && g.file)
       out.push({ type: 'video', layout, shape: g.shape, side: g.side, provider: 'file', src: entryVideo(entry, g.file), loop: !!g.loop, caption: g.caption });

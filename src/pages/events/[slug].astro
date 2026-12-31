@@ -3,7 +3,7 @@ import { getEntries, render } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import DetailLayout from '../../components/DetailLayout.astro';
 import { entryAsset, entryMedia } from '../../lib/images';
-import { getAllEvents } from '../../lib/queries';
+import { getAllEvents, sharedMedia } from '../../lib/queries';
 import { eventEnd, formatEventDate, kindLabel } from '../../lib/format';
 import { eventLd } from '../../lib/schema';
 
@@ -55,6 +55,7 @@ const jsonLd = [
   }),
 ];
 const link = (e?: typeof event) => (e ? { href: `/events/${e.id}`, title: e.data.title } : undefined);
+const shared = await sharedMedia(); // lets gallery items show photos from other pages
 ---
 
 <BaseLayout
@@ -67,7 +68,7 @@ const link = (e?: typeof event) => (e ? { href: `/events/${e.id}`, title: e.data
   <DetailLayout
     title={data.title}
     meta={meta}
-    media={entryMedia(event, { src: data.poster, alt: data.posterAlt, caption: data.posterCaption }, data.gallery)}
+    media={entryMedia(event, { src: data.poster, alt: data.posterAlt, caption: data.posterCaption }, data.gallery, shared)}
     related={related}
     prev={link(newer)}
     next={link(older)}

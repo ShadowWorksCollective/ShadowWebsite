@@ -52,6 +52,30 @@ const sideField = fields.select({
   defaultValue: 'auto',
 });
 
+// ---- The site-wide gallery page (/gallery) ----
+// Its items pick from every photo and video file already on the site. Vite lists the files when the
+// admin loads, so a photo added to any page shows up here after a reload. (Outside Vite there is no
+// list, and the pickers are empty.)
+const listFiles = (): string[] => {
+  try {
+    return Object.keys(
+      import.meta.glob('/src/content/{works,events,commissions,about}/**/*.{jpg,jpeg,png,webp,avif,gif,mp4,webm,mov,m4v,JPG,PNG,MP4,MOV}', { query: '?url' }),
+    ).map((k) => k.replace('/src/content/', ''));
+  } catch {
+    return [];
+  }
+};
+const listPages = (): string[] => {
+  try {
+    return Object.keys(import.meta.glob('/src/content/{works,events,commissions}/*/index.mdoc', { query: '?url' })).map((k) =>
+      k.replace('/src/content/', '').replace('/index.mdoc', ''),
+    );
+  } catch {
+    return [];
+  }
+};
+const pretty = (path: string) => path.replace(/^(\w+)\//, (_, kind) => `${kind[0].toUpperCase()}${kind.slice(1)} · `).replaceAll('/', ' · ');
+
 // Reusable gallery field: a flat array where each item is an image, a video
 // embed or a block of text. Kept flat (not fields.conditional) so it serializes
 // to the simple shape the Astro galleryItem schema expects; fields that don't
@@ -82,6 +106,18 @@ const gallery = fields.array(
       // no `directory` => co-located with the entry; value is just the filename.
     }),
     crop: fields.ignored(), // crop set by the visual editor; kept as-is on save
+    media: fields.select({
+      label: 'Or a photo from another page (e.g. a linked event)',
+      description:
+        'Shows a photo or video file that is already on another page, without uploading it again: on a work page, pick one from an event that shows the work. Leave Image empty. The caption (default: that page\'s title) links to that page. Its focus point is the one set on its own page.',
+      options: [
+        { label: '— none: this item\'s own file —', value: '' },
+        ...listFiles()
+          .filter((f) => !f.startsWith('about/'))
+          .map((f) => ({ label: pretty(f), value: f })),
+      ],
+      defaultValue: '',
+    }),
     alt: fields.text({ label: 'Alt text (for Image items)' }),
     provider: fields.select({
       label: 'Video source (for Video items)',
@@ -121,34 +157,11 @@ const gallery = fields.array(
       const names: Record<string, string> = { large: 'full', half: 'pair', feature: 'feature' };
       const l = p.fields.layout.value;
       const size = l === 'auto' ? '' : ` · ${names[l] ?? l}`;
-      return `${t}${size}${(p.fields.src?.value?.filename || p.fields.file?.value) ? ` — ${p.fields.src?.value?.filename || p.fields.file?.value}` : ''}${p.fields.caption.value ? ` — ${p.fields.caption.value}` : ''}`;
+      const file = p.fields.src?.value?.filename || p.fields.file?.value || (p.fields.media.value && pretty(p.fields.media.value));
+      return `${t}${size}${file ? ` — ${file}` : ''}${p.fields.caption.value ? ` — ${p.fields.caption.value}` : ''}`;
     },
   }
 );
-
-// ---- The site-wide gallery page (/gallery) ----
-// Its items pick from every photo and video file already on the site. Vite lists the files when the
-// admin loads, so a photo added to any page shows up here after a reload. (Outside Vite there is no
-// list, and the pickers are empty.)
-const listFiles = (): string[] => {
-  try {
-    return Object.keys(
-      import.meta.glob('/src/content/{works,events,commissions,about}/**/*.{jpg,jpeg,png,webp,avif,gif,mp4,webm,mov,m4v,JPG,PNG,MP4,MOV}', { query: '?url' }),
-    ).map((k) => k.replace('/src/content/', ''));
-  } catch {
-    return [];
-  }
-};
-const listPages = (): string[] => {
-  try {
-    return Object.keys(import.meta.glob('/src/content/{works,events,commissions}/*/index.mdoc', { query: '?url' })).map((k) =>
-      k.replace('/src/content/', '').replace('/index.mdoc', ''),
-    );
-  } catch {
-    return [];
-  }
-};
-const pretty = (path: string) => path.replace(/^(\w+)\//, (_, kind) => `${kind[0].toUpperCase()}${kind.slice(1)} · `).replaceAll('/', ' · ');
 
 const galleryPage = singleton({
   label: 'Gallery page',
