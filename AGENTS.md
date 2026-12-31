@@ -60,6 +60,26 @@ in the body has the same words the two line up at that chapter. 2+ chapters get 
 `works/a-moment-of-reflection` for an example. Covers/posters take a `coverCaption` /
 `posterCaption`.
 
+### Videos
+Gallery Video items take a YouTube/Vimeo **link** (pasted whole; a bare id works too) or, with
+Video source = "Video file on this site", a video **file** stored next to the entry (`file`). The
+build copies files to `/_astro/`. Cloudflare serves files up to **25 MB** each, so the build stops on
+a bigger one (dev only warns): compress it or use YouTube/Vimeo. A file with `loop` plays silently on
+a loop like a moving photo and takes any Size like a photo; without it, it's a normal player. Embeds
+always sit full width (or in a carousel/grid).
+
+### Gallery page
+`/gallery` (plus `/gallery/<tab>`, e.g. `/gallery/event-lighting`) is a quick visual overview across
+the site. Keystatic > **Gallery page** (`src/content/gallery/index.yaml`) holds its `tabs` and an
+ordered list of `items`. Each item picks a photo/video file **already on a page** (`media`, a path like
+`works/iris/cover.jpg`, listed from disk by `import.meta.glob` in `keystatic.config.ts`) or a
+YouTube/Vimeo link (`video`), and sets its Size like any gallery, the tabs it's in (comma-separated
+names) and an optional caption. The caption is the page's title and links to that page (`page`
+overrides it); clicking a photo opens it full screen. Items from draft pages are left out of the live
+site, and an item whose file was renamed or deleted is skipped with a build warning (rename it in the
+item too, or Keystatic will refuse the stale value). Data: `getGallery` in `src/lib/queries.ts`; the
+page reuses `DetailLayout`.
+
 ### About and Contact
 About's text is one normal Markdoc body: each `##` heading starts a section ("Who we are",
 "Approach", "What we do") and each `###` heading an item in it. Items are numbered unless their

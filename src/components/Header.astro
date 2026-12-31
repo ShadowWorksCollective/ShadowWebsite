@@ -2,6 +2,7 @@
 // Works / Events / Commissions are deliberately not here: the index table's
 // filters (and /works, /events, /commissions) cover them.
 const links = [
+  { href: '/gallery', label: 'Gallery' },
   { href: '/about', label: 'About' },
   { href: '/contact', label: 'Contact' },
 ];
@@ -13,7 +14,7 @@ const path = Astro.url.pathname.replace(/\/$/, '') || '/';
   <nav aria-label="Primary">
     {
       links.map((l) => (
-        <a href={l.href} class="hl" aria-current={path === l.href ? 'page' : undefined}>
+        <a href={l.href} class="hl" aria-current={path === l.href || path.startsWith(`${l.href}/`) ? 'page' : undefined}>
           {l.label}
         </a>
       ))

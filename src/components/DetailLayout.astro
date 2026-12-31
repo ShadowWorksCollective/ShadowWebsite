@@ -138,11 +138,20 @@ const sizesFor: Record<string, string> = {
               <button type="button" class="frame" data-lb={big.get(m)} data-lb-w={m.image.width} data-lb-h={m.image.height} data-lb-n={num(n)} aria-label={`Open photo ${num(n)} large`}>
                 <Image src={m.image} alt={m.alt} widths={[480, 800, 1200, 1600, 2000]} sizes={sizes} loading={opts.eager ? 'eager' : 'lazy'} draggable="false" />
               </button>
+            ) : m.provider === 'file' ? (
+              m.loop ? (
+                <div class="frame"><video src={m.src} muted loop autoplay playsinline preload="metadata" aria-label={m.caption ?? 'Video'} /></div>
+              ) : (
+                <div class="frame contain"><video src={`${m.src}#t=0.1`} controls playsinline preload="metadata" aria-label={m.caption ?? 'Video'} /></div>
+              )
             ) : (
               <div class="frame"><VideoEmbed provider={m.provider} videoId={m.videoId} /></div>
             )}
             {(total > 1 || m.caption) && (
-              <figcaption><span class="mu">{num(n)} / {num(total)}</span>{m.caption && <span>{m.caption}</span>}</figcaption>
+              <figcaption>
+                <span class="mu">{num(n)} / {num(total)}</span>
+                {m.caption && (m.href ? <a href={m.href} class="hl"><span>{m.caption}</span></a> : <span>{m.caption}</span>)}
+              </figcaption>
             )}
           </figure>
         );
@@ -553,10 +562,21 @@ const sizesFor: Record<string, string> = {
     aspect-ratio: var(--ar-nat);
     width: min(100%, calc((100dvh - var(--hdr, 0px) - 32px) * var(--arn, 1)));
   }
-  .frame :global(img) {
+  .frame :global(img),
+  .frame video {
     width: 100%;
     height: 100%;
     object-fit: cover;
+  }
+  /* A video with controls shows whole, on black, whatever the row's shape. */
+  .frame.contain {
+    background: #000;
+  }
+  .frame.contain video {
+    object-fit: contain;
+  }
+  video {
+    display: block;
   }
   figcaption {
     display: flex;
