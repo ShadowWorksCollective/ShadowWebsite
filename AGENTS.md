@@ -70,7 +70,7 @@ A gallery item can also show a photo or video file from **another page** without
 again: set `media` to its path under `src/content` (e.g.
 `events/iris-origin-festival-2026/crew-w-iris-origin.jpg`) and leave `src` empty. Meant for a
 work page borrowing photos from the events that show it (events whose `relevantWorks` list the
-work). Its caption (default: that page's title) links to that page; the photo still opens full
+work). Its caption (default: that page's title and year, e.g. "Iris, 2026") links to that page; the photo still opens full
 screen. Its focus point is the one set on its own page. A missing page or file is skipped with a
 build warning; a draft page's photos are left out of the live site. Data: `sharedMedia()` in
 `src/lib/queries.ts`, passed to `entryMedia`.
@@ -89,7 +89,7 @@ the site. Keystatic > **Gallery page** (`src/content/gallery/index.yaml`) holds 
 ordered list of `items`. Each item picks a photo/video file **already on a page** (`media`, a path like
 `works/iris/cover.jpg`, listed from disk by `import.meta.glob` in `keystatic.config.ts`) or a
 YouTube/Vimeo link (`video`), and sets its Size like any gallery, the tabs it's in (comma-separated
-names) and an optional caption. The caption is the page's title and links to that page (`page`
+names) and an optional caption. The caption is the page's title and year ("Helical, 2024"; an event's start year, not repeated when the title already has it) and links to that page (`page`
 overrides it); clicking a photo opens it full screen. Items from draft pages are left out of the live
 site, and an item whose file was renamed or deleted is skipped with a build warning (rename it in the
 item too, or Keystatic will refuse the stale value). Data: `getGallery` in `src/lib/queries.ts`; the

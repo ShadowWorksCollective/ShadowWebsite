@@ -96,7 +96,8 @@ export async function getAbout() {
 // ---- Photos shared between pages -------------------------------------------
 
 export interface MediaSource {
-  pages: Map<string, { title: string; href: string; draft: boolean }>;
+  /** `label`: the title with the page's year, used as a photo's caption when none is written. */
+  pages: Map<string, { title: string; label: string; href: string; draft: boolean }>;
   /** "works/iris/cover.jpg" → the alt text that photo has on its own page. */
   alts: Map<string, string>;
 }
@@ -106,12 +107,18 @@ export interface MediaSource {
  * draft state, and its photos' alt text. Used by the Gallery page and by gallery items that show
  * a photo from another page (`media`, e.g. a linked event's photo on a work page).
  */
+/** "Iris" + 2026 → "Iris, 2026"; a title that already holds its year stays as it is. */
+export const withYear = (title: string, year: number) =>
+  new RegExp(`\\b${year}\\b`).test(title) ? title : `${title}, ${year}`;
+
 export async function sharedMedia(): Promise<MediaSource> {
   const pages: MediaSource['pages'] = new Map();
   const alts = new Map<string, string>();
   const addPage = (kind: 'works' | 'events' | 'commissions', e: Work | Event | Commission) => {
     const key = `${kind}/${e.id}`;
-    pages.set(key, { title: e.data.title, href: `/${key}`, draft: !published(e) });
+    // Works and commissions have a year; an event's is the year it starts.
+    const year = 'year' in e.data ? e.data.year : e.data.startDate.getUTCFullYear();
+    pages.set(key, { title: e.data.title, label: withYear(e.data.title, year), href: `/${key}`, draft: !published(e) });
     const d = e.data as { cover?: string; coverAlt?: string; poster?: string; posterAlt?: string; gallery: { src?: string; alt?: string }[] };
     if (d.cover && d.coverAlt) alts.set(`${key}/${d.cover}`, d.coverAlt);
     if (d.poster && d.posterAlt) alts.set(`${key}/${d.poster}`, d.posterAlt);
@@ -153,9 +160,9 @@ export async function getGallery(): Promise<{ title: string; intro?: string; tab
   for (const it of items) {
     // "works/iris/photo.jpg" belongs to the page "works/iris".
     const own = it.media?.split('/').slice(0, 2).join('/');
-    const page = pages.get(it.page || own || '') ?? (it.media?.startsWith('about/') ? { title: 'About', href: '/about', draft: false } : undefined);
+    const page = pages.get(it.page || own || '') ?? (it.media?.startsWith('about/') ? { title: 'About', label: 'About', href: '/about', draft: false } : undefined);
     if (page?.draft) continue;
-    const common = { layout: it.layout, shape: it.shape, side: it.side, caption: it.caption || page?.title, href: page?.href };
+    const common = { layout: it.layout, shape: it.shape, side: it.side, caption: it.caption || page?.label, href: page?.href };
     let media: Media | undefined;
     try {
       if (it.media && VIDEO_FILE.test(it.media))

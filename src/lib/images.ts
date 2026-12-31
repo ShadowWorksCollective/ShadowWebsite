@@ -126,14 +126,14 @@ export type Media =
 
 /** Pages that gallery items can borrow from: see sharedMedia() in queries.ts. */
 type Sources = {
-  pages: Map<string, { title: string; href: string; draft: boolean }>;
+  pages: Map<string, { title: string; label: string; href: string; draft: boolean }>;
   alts: Map<string, string>;
 };
 const VIDEO_FILE = /\.(mp4|webm|mov|m4v)$/i;
 
 /**
  * A gallery item that shows a file from another page (`media`), e.g. a linked event's photo on a
- * work page. Its caption (default: that page's title) links to that page. Skipped, with a warning,
+ * work page. Its caption (default: that page's title and year) links to that page. Skipped, with a warning,
  * when the page or file is gone; left out of the live site when that page is a draft.
  */
 function borrowed(g: GalleryItem, layout: Layout, from: Sources | undefined): Media | undefined {
@@ -145,7 +145,7 @@ function borrowed(g: GalleryItem, layout: Layout, from: Sources | undefined): Me
     return undefined;
   }
   if (page.draft) return undefined;
-  const common = { layout, shape: g.shape, side: g.side, caption: g.caption || page.title, href: page.href };
+  const common = { layout, shape: g.shape, side: g.side, caption: g.caption || page.label, href: page.href };
   try {
     if (VIDEO_FILE.test(path))
       return { ...common, type: 'video', provider: 'file', src: resolveVideo(`/src/content/${path}`), loop: !!g.loop };
