@@ -37,15 +37,14 @@ export const isPortrait = (m: Visual) => m.type === 'image' && m.image.height > 
 const natural = (m: Visual) => (m.type === 'image' ? `${m.image.width} / ${m.image.height}` : '16 / 9');
 
 /**
- * The crop of a full-width item: its own shape, else 3:2 for the first image, 16:9 for the
- * rest and the photo's own shape for a portrait (never cut a portrait into a letterbox).
+ * The crop of a full-width item: its own shape, else 3:2 for the first image and 16:9 for the
+ * rest, portraits included (the layout sets the shape; the focus point picks the framing).
  */
 export function fullShape(m: Visual, lead: boolean): { ar: string; natural: boolean; auto: boolean } {
   const shape: Shape = (m.type === 'image' && m.shape) || 'auto';
   if (m.type === 'video') return { ar: '16 / 9', natural: false, auto: false };
   if (shape === 'natural') return { ar: natural(m), natural: true, auto: false };
   if (shape !== 'auto') return { ar: RATIOS[shape], natural: false, auto: false };
-  if (isPortrait(m)) return { ar: natural(m), natural: true, auto: true };
   return { ar: lead ? '3 / 2' : '16 / 9', natural: false, auto: true };
 }
 
