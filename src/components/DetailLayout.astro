@@ -168,7 +168,7 @@ const sizesFor: Record<string, string> = {
           const s = fullShape(b.cell.m, b.lead);
           return fig(b.cell, s.natural ? 'full natural' : s.auto ? 'full auto-shape' : 'full', COL, {
             eager: b.lead,
-            style: `--ar:${s.ar}` + (b.cell.m.type === 'image' ? `;--ar-nat:${b.cell.m.image.width} / ${b.cell.m.image.height}` : ''),
+            style: `--ar:${s.ar}` + (b.cell.m.type === 'image' ? `;--ar-nat:${b.cell.m.image.width} / ${b.cell.m.image.height};--arn:${(b.cell.m.image.width / b.cell.m.image.height).toFixed(4)}` : ''),
           });
         }
         if (b.kind === 'feature')
@@ -542,17 +542,16 @@ const sizesFor: Record<string, string> = {
     outline: 2px solid var(--fg);
     outline-offset: 2px;
   }
-  /* Full width with no crop chosen follows Design > Image shape; natural never runs past the screen. */
+  /* Full width with no crop chosen follows Design > Image shape. An uncropped photo keeps its own
+     shape and never runs taller than the screen: a tall one narrows to fit instead of sitting in
+     a full-width box with bars at its sides. */
   :global(:root[data-media='natural']) .full.auto-shape .frame {
     aspect-ratio: var(--ar-nat);
   }
   .full.natural .frame,
   :global(:root[data-media='natural']) .full.auto-shape .frame {
-    max-height: calc(100dvh - var(--hdr, 0px) - 32px);
-  }
-  .full.natural .frame :global(img),
-  :global(:root[data-media='natural']) .full.auto-shape .frame :global(img) {
-    object-fit: contain;
+    aspect-ratio: var(--ar-nat);
+    width: min(100%, calc((100dvh - var(--hdr, 0px) - 32px) * var(--arn, 1)));
   }
   .frame :global(img) {
     width: 100%;
