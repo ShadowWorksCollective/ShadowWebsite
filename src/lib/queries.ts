@@ -138,7 +138,7 @@ export async function getGallery(): Promise<{ title: string; intro?: string; tab
     const own = it.media?.split('/').slice(0, 2).join('/');
     const page = pages.get(it.page || own || '') ?? (it.media?.startsWith('about/') ? { title: 'About', href: '/about', draft: false } : undefined);
     if (page?.draft) continue;
-    const common = { layout: it.layout, shape: it.shape, caption: it.caption || page?.title, href: page?.href };
+    const common = { layout: it.layout, shape: it.shape, side: it.side, caption: it.caption || page?.title, href: page?.href };
     let media: Media | undefined;
     try {
       if (it.media && VIDEO_FILE.test(it.media))

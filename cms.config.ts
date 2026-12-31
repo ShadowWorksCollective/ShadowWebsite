@@ -148,7 +148,7 @@ export default {
       },
       media: {
         label: 'Image shape',
-        hint: 'For full-width images with no crop of their own. Crop: 16:9 (the first image 3:2). Natural: their own shape. Pairs, trios, features and grids always crop so their edges line up; carousels never do.',
+        hint: 'For full-width images with no Shape of their own. Crop: 16:9 (the first image 3:2). Natural: their own shape. Other rows take the Shape set on their first item (pairs 4:5, trios and grids square, features 3:2 by default); carousels keep each photo\'s shape unless a Shape is set.',
         where: '.detail .media figure',
         options: [
           { label: 'Crop to grid', value: 'crop' },

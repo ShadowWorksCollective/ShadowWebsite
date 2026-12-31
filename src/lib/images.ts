@@ -93,12 +93,14 @@ export function entryVideo(entry: AnyEntry, filename: string): string {
 }
 
 export type Layout = 'auto' | 'large' | 'half' | 'trio' | 'feature' | 'grid' | 'carousel';
-export type Shape = 'auto' | 'wide' | 'cinema' | 'classic' | 'tall' | 'natural';
+export type Shape = 'auto' | 'wide' | 'cinema' | 'classic' | 'square' | 'tall' | 'vertical' | 'natural';
+export type Side = 'auto' | 'left' | 'right';
 
 type GalleryItem = {
   type: 'image' | 'video' | 'text';
   layout?: Layout;
   shape?: Shape;
+  side?: Side;
   src?: string;
   alt?: string;
   provider?: 'youtube' | 'vimeo' | 'file';
@@ -111,7 +113,7 @@ type GalleryItem = {
 };
 
 /** `href` makes the caption a link (the site-wide gallery links each item to its page). */
-type Common = { layout: Layout; shape?: Shape; caption?: string; href?: string };
+type Common = { layout: Layout; shape?: Shape; side?: Side; caption?: string; href?: string };
 export type Media =
   | (Common & { type: 'image'; image: ImageMetadata; alt: string })
   /** A YouTube or Vimeo embed. */
@@ -138,12 +140,12 @@ export function entryMedia(
   for (const g of gallery) {
     const layout = g.layout ?? 'auto';
     if (g.type === 'image' && g.src)
-      out.push({ type: 'image', layout, shape: g.shape, image: entryAsset(entry, g.src), alt: g.alt ?? '', caption: g.caption });
+      out.push({ type: 'image', layout, shape: g.shape, side: g.side, image: entryAsset(entry, g.src), alt: g.alt ?? '', caption: g.caption });
     else if (g.type === 'video' && g.provider === 'file' && g.file)
-      out.push({ type: 'video', layout, shape: g.shape, provider: 'file', src: entryVideo(entry, g.file), loop: !!g.loop, caption: g.caption });
+      out.push({ type: 'video', layout, shape: g.shape, side: g.side, provider: 'file', src: entryVideo(entry, g.file), loop: !!g.loop, caption: g.caption });
     else if (g.type === 'video' && g.videoId) {
       const v = parseVideoLink(g.videoId, g.provider);
-      if (v) out.push({ type: 'video', layout, ...v, caption: g.caption });
+      if (v) out.push({ type: 'video', layout, shape: g.shape, side: g.side, ...v, caption: g.caption });
     }
     else if (g.type === 'text' && (g.heading || g.text))
       out.push({ type: 'text', heading: g.heading, text: g.text });

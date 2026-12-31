@@ -3,7 +3,7 @@ import { Image, getImage } from 'astro:assets';
 import type { Media } from '../lib/images';
 import VideoEmbed from './VideoEmbed.astro';
 import { chapterId } from '../lib/format';
-import { buildRows, fullShape, type Cell as GCell, type Visual } from '../lib/gallery';
+import { buildRows, type Cell as GCell, type Visual } from '../lib/gallery';
 import Lightbox from './Lightbox.astro';
 
 /**
@@ -41,7 +41,7 @@ const { title, meta, media, related = [], prev, next, back = { href: '/', label:
 const builtAt = Date.now();
 
 type Cell = GCell;
-const { rows, total } = buildRows(media);
+const { rows } = buildRows(media);
 // Each image's large file for the full-screen viewer, made only for the viewer.
 const big = new Map<Visual, string>();
 for (const m of media)
@@ -58,6 +58,8 @@ const blocks = rows.map((r) =>
 );
 const chapters = blocks.flatMap((b) => (b.kind === 'text' && b.heading && b.id ? [{ id: b.id, heading: b.heading }] : []));
 const num = (i: number) => String(i).padStart(2, '0');
+/** A photo's own shape as a number (16:9 for videos). */
+const ratio = (m: Visual) => (m.type === 'image' ? (m.image.width / m.image.height).toFixed(4) : '1.7778');
 const COL = '(min-width: 860px) calc(100vw - 440px), 100vw';
 const sizesFor: Record<string, string> = {
   full: COL,
@@ -132,10 +134,11 @@ const sizesFor: Record<string, string> = {
             </section>
           );
         // One photo or video: the photo opens large in the viewer when clicked.
-        const fig = ({ m, n }: Cell, cls: string, sizes: string, opts: { eager?: boolean; style?: string } = {}) => (
+        // The caption shows only when one is written; `cap` keeps an empty line, so photos side by side end level.
+        const fig = ({ m, n }: Cell, cls: string, sizes: string, opts: { eager?: boolean; style?: string; cap?: boolean } = {}) => (
           <figure class:list={['m', cls, m.type === 'video' && 'm-video']} style={opts.style}>
             {m.type === 'image' ? (
-              <button type="button" class="frame" data-lb={big.get(m)} data-lb-w={m.image.width} data-lb-h={m.image.height} data-lb-n={num(n)} aria-label={`Open photo ${num(n)} large`}>
+              <button type="button" class="frame" data-lb={big.get(m)} data-lb-w={m.image.width} data-lb-h={m.image.height} data-lb-n={num(n)} aria-label={m.alt ? `Open large: ${m.alt}` : `Open photo ${n} large`}>
                 <Image src={m.image} alt={m.alt} widths={[480, 800, 1200, 1600, 2000]} sizes={sizes} loading={opts.eager ? 'eager' : 'lazy'} draggable="false" />
               </button>
             ) : m.provider === 'file' ? (
@@ -147,11 +150,10 @@ const sizesFor: Record<string, string> = {
             ) : (
               <div class="frame"><VideoEmbed provider={m.provider} videoId={m.videoId} /></div>
             )}
-            {(total > 1 || m.caption) && (
-              <figcaption>
-                <span class="mu">{num(n)} / {num(total)}</span>
-                {m.caption && (m.href ? <a href={m.href} class="hl"><span>{m.caption}</span></a> : <span>{m.caption}</span>)}
-              </figcaption>
+            {m.caption ? (
+              <figcaption>{m.href ? <a href={m.href} class="hl"><span>{m.caption}</span></a> : <span>{m.caption}</span>}</figcaption>
+            ) : (
+              opts.cap && <figcaption aria-hidden="true">&nbsp;</figcaption>
             )}
           </figure>
         );
@@ -160,9 +162,7 @@ const sizesFor: Record<string, string> = {
             <div class="strip" data-strip>
               <div class="strip-scroll" data-strip-scroll tabindex="0" aria-label="Image carousel, scroll sideways">
                 {b.cells.map((c) =>
-                  fig(c, 's-item', '(min-width: 860px) 640px, 85vw', {
-                    style: `--ar:${c.m.type === 'image' ? (c.m.image.width / c.m.image.height).toFixed(4) : '1.7778'}`,
-                  }),
+                  fig(c, 's-item', '(min-width: 860px) 640px, 85vw', { style: `--ar:${b.ar ?? ratio(c.m)}` }),
                 )}
               </div>
               <div class="strip-bar">
@@ -174,20 +174,33 @@ const sizesFor: Record<string, string> = {
             </div>
           );
         if (b.kind === 'full') {
-          const s = fullShape(b.cell.m, b.lead);
-          return fig(b.cell, s.natural ? 'full natural' : s.auto ? 'full auto-shape' : 'full', COL, {
+          const m = b.cell.m;
+          return fig(b.cell, b.natural ? 'full natural' : b.auto ? 'full auto-shape' : 'full', COL, {
             eager: b.lead,
-            style: `--ar:${s.ar}` + (b.cell.m.type === 'image' ? `;--ar-nat:${b.cell.m.image.width} / ${b.cell.m.image.height};--arn:${(b.cell.m.image.width / b.cell.m.image.height).toFixed(4)}` : ''),
+            style: `--ar:${b.ar}` + (m.type === 'image' ? `;--ar-nat:${m.image.width} / ${m.image.height};--arn:${ratio(m)}` : ''),
           });
         }
+        // Side by side, a caption under one photo keeps a line under the others too.
+        const cap = b.cells.some((c) => c.m.caption);
         if (b.kind === 'feature')
           return (
-            <div class:list={['row', 'feature', b.side]}>
-              {fig(b.cells[0], 'big', sizesFor.feature)}
-              {b.cells.slice(1).map((c, i) => fig(c, `small small-${i + 1}`, sizesFor.stack))}
+            <div class:list={['row', 'feature', b.side]} style={`--ar:${b.ar}`}>
+              {fig(b.cells[0], 'big', sizesFor.feature, { cap })}
+              {b.cells.slice(1).map((c, i) => fig(c, `small small-${i + 1}`, sizesFor.stack, { cap }))}
             </div>
           );
-        return <div class:list={['row', b.kind]}>{b.cells.map((c) => fig(c, 'cell', sizesFor[b.kind]))}</div>;
+        // Uncropped pair/trio: one shared height, so each photo's width follows its shape.
+        if (b.natural)
+          return (
+            <div class:list={['row', 'flow', b.kind]}>
+              {b.cells.map((c) => fig(c, 'cell', sizesFor[b.kind], { cap: cap && b.kind !== 'grid', style: `--ar:${ratio(c.m)};--arn:${ratio(c.m)}` }))}
+            </div>
+          );
+        return (
+          <div class:list={['row', b.kind, b.shaped && 'shaped']} style={`--ar:${b.ar}`}>
+            {b.cells.map((c) => fig(c, 'cell', sizesFor[b.kind], { cap: cap && b.kind !== 'grid' }))}
+          </div>
+        );
       })
     }
   </div>
@@ -487,22 +500,28 @@ const sizesFor: Record<string, string> = {
     flex-direction: column;
     gap: 28px;
   }
-  /* ---- Row presets (src/lib/gallery.ts). Each row crops to one shape, so edges line up. */
+  /* ---- Row presets (src/lib/gallery.ts). Each row crops to one shape (--ar, set on the row
+     from buildRows, so the visual editor's preview uses the same numbers), so edges line up. */
   .row {
     display: grid;
     gap: 12px;
   }
   .row.pair {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    --ar: 4 / 5;
   }
   .row.trio {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    --ar: 1 / 1;
   }
   .row.grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    --ar: 1 / 1;
+  }
+  /* Uncropped pair/trio: one shared height; each photo's width follows its own shape (--arn). */
+  .row.flow {
+    display: flex;
+    align-items: flex-start;
+  }
+  .row.flow .m {
+    flex: var(--arn) 1 0;
   }
   .row.grid figcaption {
     display: none;
@@ -513,7 +532,6 @@ const sizesFor: Record<string, string> = {
     grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
     grid-template-rows: auto auto;
     align-items: stretch;
-    --ar: 3 / 2;
   }
   .row.feature.right {
     grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
@@ -707,16 +725,17 @@ const sizesFor: Record<string, string> = {
     .strip {
       --strip-h: 300px;
     }
-    /* Phones: a trio becomes one photo then a pair; a feature its large photo then a pair. */
+    /* Phones: a trio becomes one photo then a pair (one with a Shape set stays three across);
+       a feature its large photo then a pair. */
     .row {
       gap: 8px;
     }
-    .row.trio,
+    .row.trio:not(.shaped),
     .row.feature,
     .row.feature.right {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
-    .row.trio .m:first-child,
+    .row.trio:not(.shaped) .m:first-child,
     .row.feature .big,
     .row.feature.right .big {
       grid-column: 1 / -1;
@@ -739,7 +758,7 @@ const sizesFor: Record<string, string> = {
       flex: none;
       aspect-ratio: var(--ar);
     }
-    .row.trio .m:not(:first-child) {
+    .row.trio:not(.shaped) .m:not(:first-child) {
       --ar: 4 / 5;
     }
     .row.grid {

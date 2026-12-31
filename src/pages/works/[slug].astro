@@ -23,7 +23,6 @@ const { work, prev, next } = Astro.props;
 const { data } = work;
 const { Content } = await render(work);
 const shown = await getEventsForWork(work.id);
-const debut = shown.at(-1);
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const artists = data.artists.filter((a) => a !== 'ShadowWorks');
 
@@ -32,7 +31,6 @@ const meta = [
   { label: 'Type', value: 'Work' },
   ...(data.medium.length ? [{ label: 'Medium', value: cap(data.medium.join(', ')) }] : []),
   ...(artists.length ? [{ label: 'Artists', value: artists.join(', ') }] : []),
-  ...(debut ? [{ label: 'Debut', value: debut.data.venue, href: `/events/${debut.id}` }] : []),
 ];
 const related = [
   {

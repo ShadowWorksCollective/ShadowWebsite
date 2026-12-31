@@ -14,6 +14,44 @@ import { config, collection, singleton, fields } from '@keystatic/core';
  * (below) and standard [label](/works/slug) Markdown links, not [[wikilinks]].
  */
 
+// Gallery Size, Shape and feature Side, shared by page galleries and the Gallery page.
+// The rules and exact shapes are in src/lib/gallery.ts (buildRows).
+const SIZE_OPTIONS = [
+  { label: 'Auto', value: 'auto' },
+  { label: 'Full width', value: 'large' },
+  { label: 'Pair', value: 'half' },
+  { label: 'Trio', value: 'trio' },
+  { label: 'Feature: 1 large + 2 stacked', value: 'feature' },
+  { label: 'Grid (contact sheet)', value: 'grid' },
+  { label: 'Carousel', value: 'carousel' },
+] as const;
+const shapeField = fields.select({
+  label: 'Shape (row height)',
+  description:
+    'Set on the first item of a row: every photo in the row takes this shape, so a taller shape makes a taller row. Default: Full width 16:9 (the first photo 3:2), Pair 4:5, Trio and Grid square, Feature 3:2 for the stacked two, Carousel each photo its own. Uncropped: Full width keeps the photo\'s shape; a Pair or Trio keeps every photo\'s shape at one shared height. Drag the focus point in the visual editor to choose what stays in frame.',
+  options: [
+    { label: 'Default for the Size', value: 'auto' },
+    { label: 'Wide 16:9', value: 'wide' },
+    { label: 'Cinema 21:9', value: 'cinema' },
+    { label: 'Photo 3:2', value: 'classic' },
+    { label: 'Square 1:1', value: 'square' },
+    { label: 'Portrait 4:5', value: 'tall' },
+    { label: 'Tall 2:3', value: 'vertical' },
+    { label: 'Uncropped', value: 'natural' },
+  ],
+  defaultValue: 'auto',
+});
+const sideField = fields.select({
+  label: 'Large photo side (Feature rows)',
+  description: 'Set on the first Feature item of a row. Alternate = opposite side to the previous feature row.',
+  options: [
+    { label: 'Alternate', value: 'auto' },
+    { label: 'Left', value: 'left' },
+    { label: 'Right', value: 'right' },
+  ],
+  defaultValue: 'auto',
+});
+
 // Reusable gallery field: a flat array where each item is an image, a video
 // embed or a block of text. Kept flat (not fields.conditional) so it serializes
 // to the simple shape the Astro galleryItem schema expects; fields that don't
@@ -32,31 +70,12 @@ const gallery = fields.array(
     layout: fields.select({
       label: 'Size (for Image / Video items)',
       description:
-        'Items next to each other with the same Size share a row. Full width = one item. Pair = two side by side (4:5). Trio = three in a row (square). Feature = this one large with the next two stacked beside it. Grid = a contact sheet of every Grid item in a row. Carousel = a sideways strip. Auto = the page picks a rhythm. A row that runs short drops to the next size down.',
-      options: [
-        { label: 'Auto', value: 'auto' },
-        { label: 'Full width', value: 'large' },
-        { label: 'Pair', value: 'half' },
-        { label: 'Trio', value: 'trio' },
-        { label: 'Feature + 2 stacked', value: 'feature' },
-        { label: 'Grid (contact sheet)', value: 'grid' },
-        { label: 'Carousel', value: 'carousel' },
-      ],
+        'Items next to each other with the same Size share a row. Full width = one item. Pair = two side by side (4:5). Trio = three in a row (square). Feature = three Feature items: the first large, the next two stacked beside it. Grid = a contact sheet of every Grid item in a row. Carousel = a sideways strip. Auto = the page picks a rhythm. A row that runs short drops to the next size down. The row\'s Shape and Large photo side come from its first item.',
+      options: SIZE_OPTIONS,
       defaultValue: 'auto',
     }),
-    shape: fields.select({
-      label: 'Crop (for Full width images)',
-      description: 'Auto = 16:9 (the first image 3:2), portraits too. Drag the focus point in the visual editor to choose what stays in frame.',
-      options: [
-        { label: 'Auto', value: 'auto' },
-        { label: 'Wide 16:9', value: 'wide' },
-        { label: 'Cinema 21:9', value: 'cinema' },
-        { label: 'Photo 3:2', value: 'classic' },
-        { label: 'Tall 4:5', value: 'tall' },
-        { label: 'Uncropped', value: 'natural' },
-      ],
-      defaultValue: 'auto',
-    }),
+    shape: shapeField,
+    side: sideField,
     src: fields.image({
       label: 'Image (for Image items)',
       description: 'Used when Type = Image. Stored next to the entry.',
@@ -175,29 +194,11 @@ const galleryPage = singleton({
         layout: fields.select({
           label: 'Size',
           description: 'Same Sizes as the galleries on work pages: items next to each other with the same Size share a row.',
-          options: [
-            { label: 'Auto', value: 'auto' },
-            { label: 'Full width', value: 'large' },
-            { label: 'Pair', value: 'half' },
-            { label: 'Trio', value: 'trio' },
-            { label: 'Feature + 2 stacked', value: 'feature' },
-            { label: 'Grid (contact sheet)', value: 'grid' },
-            { label: 'Carousel', value: 'carousel' },
-          ],
+          options: SIZE_OPTIONS,
           defaultValue: 'auto',
         }),
-        shape: fields.select({
-          label: 'Crop (for Full width)',
-          options: [
-            { label: 'Auto', value: 'auto' },
-            { label: 'Wide 16:9', value: 'wide' },
-            { label: 'Cinema 21:9', value: 'cinema' },
-            { label: 'Photo 3:2', value: 'classic' },
-            { label: 'Tall 4:5', value: 'tall' },
-            { label: 'Uncropped', value: 'natural' },
-          ],
-          defaultValue: 'auto',
-        }),
+        shape: shapeField,
+        side: sideField,
         loop: fields.checkbox({
           label: 'Play silently on a loop (video files)',
           description: 'Off = a normal player with sound and controls.',

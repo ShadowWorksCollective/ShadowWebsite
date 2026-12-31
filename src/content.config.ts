@@ -21,14 +21,21 @@ const opt = <T extends z.ZodTypeAny>(schema: T) =>
 
 // A gallery item is a co-located image, an embedded provider video, or a block
 // of text (optionally a chapter heading) shown between them.
+// Gallery Size, Shape and feature Side; shared by page galleries and the Gallery page (see src/lib/gallery.ts).
+const layoutField = z.enum(['auto', 'large', 'half', 'trio', 'feature', 'grid', 'carousel']).default('auto');
+const shapeField = z.enum(['auto', 'wide', 'cinema', 'classic', 'square', 'tall', 'vertical', 'natural']).default('auto');
+const sideField = z.enum(['auto', 'left', 'right']).default('auto');
+
 const galleryItem = z.object({
   type: z.enum(['image', 'video', 'text']),
   // How an image/video sits in the media column (row presets, see src/lib/gallery.ts):
-  // large = full width, half = pair, trio, feature (+ the next two stacked beside it),
+  // large = full width, half = pair, trio, feature (three Feature items: one large, two stacked),
   // grid = contact sheet, carousel = swipeable strip, auto = the page picks.
-  layout: z.enum(['auto', 'large', 'half', 'trio', 'feature', 'grid', 'carousel']).default('auto'),
-  // Crop of a full-width image. auto = 16:9 (3:2 for the first image, own shape for portraits).
-  shape: z.enum(['auto', 'wide', 'cinema', 'classic', 'tall', 'natural']).default('auto'),
+  layout: layoutField,
+  // The row's photo shape (its height), read from the row's first item. auto = the Size's own.
+  shape: shapeField,
+  // Feature rows: which side the large photo sits on (first item). auto = alternate.
+  side: sideField,
   src: opt(z.string()), // co-located filename, e.g. "gallery-1.jpg"
   crop: z.any().optional(), // crop set by the visual editor
   alt: opt(z.string()),
@@ -197,8 +204,9 @@ const gallery = defineCollection({
           page: opt(z.string()), // "works/iris": where the caption links (default: the file's page)
           tabs: opt(z.string()), // comma-separated tab names
           caption: opt(z.string()),
-          layout: z.enum(['auto', 'large', 'half', 'trio', 'feature', 'grid', 'carousel']).default('auto'),
-          shape: z.enum(['auto', 'wide', 'cinema', 'classic', 'tall', 'natural']).default('auto'),
+          layout: layoutField,
+          shape: shapeField,
+          side: sideField,
           loop: z.boolean().default(true),
         }),
       )

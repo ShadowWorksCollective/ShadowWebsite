@@ -12,10 +12,10 @@ items:
     layout: feature
   - media: works/helical/cover.jpg
     tabs: Installation
-    layout: large
+    layout: feature
   - media: works/iris/iris-sitting.jpg
     tabs: Interactive, Installation
-    layout: half
+    layout: feature
   - media: events/in-motion-bakey-and-fixate-the-island-2024/poster.jpg
     tabs: Event Lighting
     layout: half
@@ -27,10 +27,10 @@ items:
     tabs: Installation
   - media: events/redshift-fish-factory-2024/poster.jpg
     tabs: Event Lighting
-    layout: trio
+    layout: feature
   - media: events/end-of-the-line-boomtown-2024/poster.jpg
     tabs: Event Lighting
-    layout: trio
+    layout: feature
   - media: works/helical/gallery-1.jpg
     tabs: Installation
     layout: trio
