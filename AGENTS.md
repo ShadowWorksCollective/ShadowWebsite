@@ -62,7 +62,7 @@ in the body has the same words the two line up at that chapter. 2+ chapters get 
 
 ### Videos
 Gallery Video items take a YouTube/Vimeo **link** (pasted whole; a bare id works too) or, with
-Video source = "Video file on this site", a video **file** stored next to the entry (`file`). The
+Video source = "Video file on this site", the file name (`file`, typed in: a file picker there would hide the gallery from the visual editor) of a video stored next to the entry. The
 build copies files to `/_astro/`. Cloudflare serves files up to **25 MB** each, so the build stops on
 a bigger one (dev only warns): compress it or use YouTube/Vimeo. A file with `loop` plays silently on
 a loop like a moving photo and takes any Size like a photo; without it, it's a normal player. Embeds
