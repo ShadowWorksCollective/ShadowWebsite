@@ -46,7 +46,7 @@ const gallery = fields.array(
     }),
     shape: fields.select({
       label: 'Crop (for Full width images)',
-      description: 'Auto = 16:9 (the first image 3:2, portraits keep their shape). Drag the focus point in the visual editor to choose what stays in frame.',
+      description: 'Auto = 16:9 (the first image 3:2), portraits too. Drag the focus point in the visual editor to choose what stays in frame.',
       options: [
         { label: 'Auto', value: 'auto' },
         { label: 'Wide 16:9', value: 'wide' },

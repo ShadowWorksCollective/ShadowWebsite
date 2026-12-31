@@ -50,7 +50,7 @@ shown as "Full width"), `half` ("Pair", 4:5), `trio` (square), `feature` (large,
 images stacked beside it; features alternate sides), `grid` (contact sheet), `carousel` (swipeable
 strip, own shapes) or `auto` (the page picks a rhythm). Consecutive items with the same Size share a
 row; a short row drops to the next size down, so there are no holes. Full-width images take a
-`shape` crop (`auto` = 16:9, the first image 3:2, portraits uncropped). The focus point
+`shape` crop (`auto` = 16:9, the first image 3:2, portraits too; `natural` = uncropped). The focus point
 (`crop.focus`, set in the visual editor) decides what stays in frame. On phones a trio becomes one
 photo then a pair, and a feature its large photo then a pair. Any photo opens full screen in
 `Lightbox` (whole photo first; scroll, pinch or double-click to zoom, drag to pan; ← →, Esc, click outside to close).
